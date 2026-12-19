@@ -31,6 +31,16 @@ class ExpenseResource extends Resource
         return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance']);
     }
 
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->where('branch_id', $user->branch_id);
+        }
+        return $query;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
@@ -94,7 +104,7 @@ class ExpenseResource extends Resource
                                 'approved' => 'Disetujui',
                                 'rejected' => 'Ditolak',
                             ])
-                            ->default('approved')
+                            ->default('pending')
                             ->required(),
                         Textarea::make('notes')
                             ->label('Catatan')
@@ -128,6 +138,24 @@ class ExpenseResource extends Resource
             ])
             ->defaultSort('expense_date', 'desc')
             ->actions([
+                Actions\Action::make('approve')
+                    ->label('Setujui')->icon('heroicon-o-check-circle')->color('success')
+                    ->visible(fn (Expense $record) => $record->status === 'pending')
+                    ->requiresConfirmation()
+                    ->action(fn (Expense $record) => $record->update([
+                        'status' => 'approved',
+                        'approved_by' => auth()->id(),
+                        'approved_at' => now(),
+                    ])),
+                Actions\Action::make('reject')
+                    ->label('Tolak')->icon('heroicon-o-x-circle')->color('danger')
+                    ->visible(fn (Expense $record) => $record->status === 'pending')
+                    ->requiresConfirmation()
+                    ->action(fn (Expense $record) => $record->update([
+                        'status' => 'rejected',
+                        'approved_by' => auth()->id(),
+                        'approved_at' => now(),
+                    ])),
                 Actions\EditAction::make(),
                 Actions\DeleteAction::make(),
             ])

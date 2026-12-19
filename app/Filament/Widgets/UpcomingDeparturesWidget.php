@@ -12,6 +12,11 @@ class UpcomingDeparturesWidget extends BaseWidget
     public function getHeading(): string|null { return 'Keberangkatan 30 Hari ke Depan'; }
     protected static ?int $sort = 4;
 
+    public static function canView(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance', 'branch_manager'], true);
+    }
+
     public function table(Table $table): Table
     {
         return $table

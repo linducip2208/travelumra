@@ -17,7 +17,7 @@ class CheckInResource extends Resource
     protected static ?string $navigationLabel = 'Check-in Jamaah';
     protected static ?string $label = 'Check-in'; protected static ?string $pluralLabel = 'Check-in';
 
-    public static function canAccess(): bool { return in_array(auth()->user()?->role, ['super_admin','admin','muthawif']); }
+    public static function canAccess(): bool { return in_array(auth()->user()?->role, ['super_admin','admin','branch_manager'], true); }
 
     public static function form(Schema $schema): Schema { return $schema->schema([
         Section::make('Check-in/out')->schema([

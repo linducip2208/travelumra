@@ -16,7 +16,7 @@ class LeadFollowUpWidget extends BaseWidget
 
     public static function canView(): bool
     {
-        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'branch_manager', 'agent']);
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'branch_manager'], true);
     }
 
     public function table(Table $table): Table

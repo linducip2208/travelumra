@@ -14,6 +14,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/packages/{slug}', [PackageController::class, 'show']);
     Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:10,1');
     Route::post('/pilgrim/login', [PilgrimAuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('/muthawif/login', [PilgrimAuthController::class, 'muthawifLogin'])->middleware('throttle:5,1');
 });
 
 Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {

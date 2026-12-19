@@ -29,6 +29,16 @@ class InvoiceResource extends Resource
         return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance']);
     }
 
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->whereHas('booking', fn ($q) => $q->where('branch_id', $user->branch_id));
+        }
+        return $query;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema

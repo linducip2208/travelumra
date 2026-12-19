@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('sender_id')->constrained('users')->cascadeOnDelete();
             $table->string('title');
             $table->text('message');
-            $table->enum('channel', ['whatsapp', 'email', 'push_notification', 'all']);
+            $table->enum('channel', ['whatsapp', 'email', 'push_notification', 'all', 'internal']);
             $table->json('recipient_ids')->nullable();
             $table->foreignId('cluster_id')->nullable()->constrained('clusters')->nullOnDelete();
             $table->enum('status', ['draft', 'scheduled', 'sent', 'failed']);

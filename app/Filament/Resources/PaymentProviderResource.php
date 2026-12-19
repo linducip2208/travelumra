@@ -4,7 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\PaymentProviderResource\Pages;
 use App\Models\PaymentProvider;
-use Filament\Forms\Components\KeyValue;
+use App\Services\PaymentGatewayService;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -16,7 +16,6 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Actions;
-use Illuminate\Support\Facades\Storage;
 
 class PaymentProviderResource extends Resource
 {
@@ -36,21 +35,28 @@ class PaymentProviderResource extends Resource
 
     protected static function getPresets(): array
     {
-        $path = storage_path('app/payment-presets/indonesia.json');
-        if (!file_exists($path)) return [];
-        return collect(json_decode(file_get_contents($path), true))
-            ->mapWithKeys(fn ($p) => [$p['code'] => $p['name'] . ' — ' . $p['features']])
-            ->toArray();
+        $path = resource_path('data/payment-presets/indonesia.json');
+        if (! file_exists($path)) {
+            $path = storage_path('app/payment-presets/indonesia.json');
+        }
+        if (! file_exists($path)) return [];
+
+        $presets = json_decode(file_get_contents($path), true) ?? [];
+
+        return array_values(array_filter($presets, function ($p) {
+            return ($p['supported'] ?? false) === true
+                && in_array($p['api_format'] ?? '', PaymentGatewayService::SUPPORTED_FORMATS, true);
+        }));
     }
 
     public static function form(Schema $schema): Schema
     {
-        $presets = json_decode(file_get_contents(storage_path('app/payment-presets/indonesia.json')), true) ?? [];
+        $presets = static::getPresets();
 
         return $schema
             ->schema([
                 Section::make('Pilih Gateway (Auto-Fill)')
-                    ->description('Pilih payment gateway dari daftar untuk mengisi otomatis. Atau isi manual.')
+                    ->description('Pilih payment gateway yang terintegrasi untuk mengisi otomatis. Atau isi manual.')
                     ->collapsible()
                     ->schema([
                         Select::make('_preset')
@@ -85,20 +91,15 @@ class PaymentProviderResource extends Resource
                         Select::make('api_format')->label('Format API')->options([
                             'simulator' => 'Simulator (Tanpa API — Testing)',
                             'redirect_snap' => 'Redirect Snap (Midtrans)',
-                            'redirect' => 'Redirect (Xendit, Doku, OY!, dll)',
                             'redirect_tripay' => 'Redirect Tripay',
-                            'direct_api' => 'Direct API (iPaymu, Nicepay)',
-                            'ewallet' => 'eWallet Direct (LinkAja, Doku Wallet)',
-                            'qr' => 'QRIS (QR Code)',
+                            'redirect_xendit' => 'Redirect Invoice (Xendit)',
                         ])->required()->default('simulator')->reactive(),
                         TextInput::make('base_url')->label('Base URL')->maxLength(255)
                             ->helperText(fn ($get) => match($get('api_format')) {
                                 'redirect_tripay' => 'Default: https://tripay.co.id/api-sandbox (sandbox) / https://tripay.co.id/api (live)',
-                                'redirect_snap' => 'Default: https://app.sandbox.midtrans.com/snap/v1 (sandbox) / https://app.midtrans.com/snap/v1 (live)',
-                                'direct_api' => 'Isi endpoint API gateway Anda',
-                                'ewallet' => 'Isi base URL eWallet API',
-                                'qr' => 'Isi base URL QRIS provider',
-                                default => 'Isi base URL gateway Anda',
+                                'redirect_snap' => 'Default: https://app.sandbox.midtrans.com (sandbox) / https://app.midtrans.com (live)',
+                                'redirect_xendit' => 'Default: https://api.xendit.co',
+                                default => 'Kosongkan untuk simulator.',
                             }),
                         Toggle::make('is_active')->label('Aktif')->default(true),
                         Toggle::make('is_default')->label('Default')->default(false),
@@ -107,29 +108,38 @@ class PaymentProviderResource extends Resource
                 Section::make('Kredensial (terenkripsi)')
                     ->visible(fn ($get) => $get('api_format') !== 'simulator')
                     ->schema([
-                        TextInput::make('server_key_encrypted')->label('Server Key / API Key')
+                        TextInput::make('api_key_encrypted')->label('API Key')
                             ->password()->revealable()
-                            ->dehydrateStateUsing(fn ($state) => $state ? encrypt($state) : null)
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? encrypt($state) : null)
                             ->afterStateHydrated(fn ($component, $state) => $component->state($state ? rescue(fn () => decrypt($state), '') : ''))
                             ->helperText(fn ($get) => match($get('api_format')) {
                                 'redirect_tripay' => 'Tripay API Key dari dashboard Tripay',
+                                'redirect_xendit' => 'Xendit Secret API Key (Basic Auth username)',
+                                default => 'API Key gateway Anda',
+                            }),
+                        TextInput::make('server_key_encrypted')->label('Server Key')
+                            ->password()->revealable()
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? encrypt($state) : null)
+                            ->afterStateHydrated(fn ($component, $state) => $component->state($state ? rescue(fn () => decrypt($state), '') : ''))
+                            ->helperText(fn ($get) => match($get('api_format')) {
                                 'redirect_snap' => 'Midtrans Server Key: Settings → Access Keys',
-                                'direct_api' => 'API Key / Secret Key gateway Anda',
-                                'ewallet' => 'API Key eWallet provider',
-                                'qr' => 'API Key QRIS provider',
-                                default => 'API Key / Server Key gateway Anda',
+                                default => 'Opsional — fallback bila API Key kosong',
                             }),
                         TextInput::make('client_key_encrypted')->label('Client Key')
                             ->password()->revealable()
-                            ->dehydrateStateUsing(fn ($state) => $state ? encrypt($state) : null)
+                            ->dehydrateStateUsing(fn ($state) => filled($state) ? encrypt($state) : null)
                             ->afterStateHydrated(fn ($component, $state) => $component->state($state ? rescue(fn () => decrypt($state), '') : ''))
                             ->helperText('Midtrans: Client Key dari Access Keys. Gateway lain: opsional.'),
                         TextInput::make('merchant_id')->label('Merchant ID / Merchant Code')->maxLength(50)
-                            ->helperText('Tripay: Merchant Code. Midtrans: Merchant ID. Gateway lain: sesuai format.'),
-                        KeyValue::make('extra_config')->label('Konfigurasi Tambahan')
-                            ->keyLabel('Key')->valueLabel('Value')
-                            ->helperText('Tripay: tambahkan private_key. iPaymu: tambahkan va. Midtrans: kosongkan.')
-                            ->visible(fn ($get) => in_array($get('api_format'), ['redirect_tripay', 'direct_api', 'ewallet', 'qr'])),
+                            ->helperText('Tripay: Merchant Code. Midtrans/Xendit: kosongkan bila tidak perlu.'),
+                        TextInput::make('private_key')->label('Private Key')
+                            ->password()->revealable()
+                            ->visible(fn ($get) => $get('api_format') === 'redirect_tripay')
+                            ->helperText('Tripay: Private Key untuk signature transaksi & callback (disimpan terenkripsi).'),
+                        TextInput::make('callback_token')->label('Callback Token')
+                            ->password()->revealable()
+                            ->visible(fn ($get) => $get('api_format') === 'redirect_xendit')
+                            ->helperText('Xendit: Callback Verification Token dari dashboard (disimpan terenkripsi).'),
                     ])->columns(2),
             ]);
     }
@@ -142,11 +152,9 @@ class PaymentProviderResource extends Resource
                 Tables\Columns\TextColumn::make('code')->label('Kode')->searchable()->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('api_format')->label('Format API')->badge()->color(fn ($state) => match($state) {
                     'redirect_snap' => 'success',
-                    'redirect' => 'info',
                     'redirect_tripay' => 'primary',
-                    'direct_api' => 'warning',
-                    'ewallet' => 'violet',
-                    'qr' => 'cyan',
+                    'redirect_xendit' => 'info',
+                    'redirect_va' => 'success',
                     'simulator' => 'gray',
                     default => 'gray',
                 }),

@@ -12,4 +12,6 @@ enum DocumentType: string
     case MarriageBook = 'marriage_book';
     case BirthCert = 'birth_cert';
     case BankAccount = 'bank_account';
+    case Medical = 'medical';
+    case Other = 'other';
 }

@@ -47,7 +47,7 @@
             <div class="flex justify-between"><span class="text-gray-500">Keberangkatan</span><span class="font-medium">{{ $booking->package->departure_date?->format('d M Y') }}</span></div>
             <hr class="border-gray-100">
             <div class="flex justify-between"><span class="text-gray-500">Total</span><span class="font-bold text-indigo-600 text-lg">Rp {{ number_format($booking->total_price, 0, ',', '.') }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-500">Status</span><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Menunggu Pembayaran</span></div>
+            <div class="flex justify-between"><span class="text-gray-500">Status</span><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">{{ $booking->status === 'pending' ? 'Menunggu Pembayaran' : ucfirst(str_replace('_', ' ', $booking->status)) }}</span></div>
         </div>
     </div>
 
@@ -60,11 +60,27 @@
             <div class="flex justify-between"><span class="text-gray-500">Paket</span><span class="font-medium">{{ $booking->package->name }}</span></div>
             <div class="flex justify-between"><span class="text-gray-500">Jatuh Tempo</span><span class="font-medium">{{ $invoice->due_date->format('d M Y') }}</span></div>
             <div class="flex justify-between"><span class="text-gray-500">Jumlah</span><span class="font-bold">Rp {{ number_format($invoice->total_amount, 0, ',', '.') }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-500">Status</span><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Belum Dibayar</span></div>
+            @php
+                $invStatusLabel = match ($invoice->status) {
+                    'paid' => 'Lunas',
+                    'partial' => 'Dibayar Sebagian',
+                    'overdue' => 'Jatuh Tempo',
+                    'cancelled' => 'Dibatalkan',
+                    default => 'Belum Dibayar',
+                };
+                $invStatusClass = match ($invoice->status) {
+                    'paid' => 'bg-green-100 text-green-800',
+                    'partial' => 'bg-blue-100 text-blue-800',
+                    'overdue', 'cancelled' => 'bg-red-100 text-red-800',
+                    default => 'bg-yellow-100 text-yellow-800',
+                };
+            @endphp
+            <div class="flex justify-between"><span class="text-gray-500">Status</span><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $invStatusClass }}">{{ $invStatusLabel }}</span></div>
         </div>
     </div>
     @endif
 
+    @if (! $invoice || $invoice->status !== 'paid')
     {{-- Payment Options --}}
     <div class="bg-white rounded-xl border border-gray-200 p-6 mb-6">
         <h3 class="font-semibold text-gray-900 mb-4">Pilih Metode Pembayaran</h3>
@@ -80,9 +96,9 @@
                         <h4 class="font-semibold text-gray-900 text-sm">Transfer Bank</h4>
                         <p class="text-xs text-gray-500 mt-1">Transfer ke rekening kami, lalu upload bukti transfer.</p>
                         <div class="mt-3 bg-white rounded-lg border border-gray-200 p-3 text-xs space-y-1">
-                            <div class="flex justify-between"><span class="text-gray-500">Bank</span><span class="font-semibold">Bank Syariah Indonesia (BSI)</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">No. Rekening</span><span class="font-mono font-semibold">7123456789</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Atas Nama</span><span class="font-semibold">PT Travel Umrah Berkah</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Bank</span><span class="font-semibold">{{ $branch?->bank_name ?: 'Bank Syariah Indonesia (BSI)' }}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">No. Rekening</span><span class="font-mono font-semibold">{{ $branch?->bank_account ?: '-' }}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Atas Nama</span><span class="font-semibold">{{ $branch?->bank_holder ?: config('app.name') }}</span></div>
                         </div>
                     </div>
                 </div>
@@ -98,15 +114,16 @@
                         <h4 class="font-semibold text-gray-900 text-sm">Datang Langsung ke Kantor</h4>
                         <p class="text-xs text-gray-500 mt-1">Kunjungi kantor kami untuk pembayaran tunai atau konsultasi langsung.</p>
                         <div class="mt-3 bg-white rounded-lg border border-gray-200 p-3 text-xs space-y-1">
-                            <div class="flex justify-between"><span class="text-gray-500">Alamat</span><span class="font-semibold">Jl. KH Hasyim Ashari No. 125, Tanah Abang, Jakarta Pusat</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Alamat</span><span class="font-semibold">{{ trim(($branch?->address ?? '-') . ($branch?->city ? ', ' . $branch->city : '')) }}</span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Jam Operasional</span><span class="font-semibold">Senin-Jumat 09:00-18:00, Sabtu 09:00-15:00</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Telepon</span><span class="font-semibold">021-63881234</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Telepon</span><span class="font-semibold">{{ $branch?->phone ?: '-' }}</span></div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+    @endif
 
     {{-- Portal Link --}}
     <div class="bg-indigo-600 rounded-xl p-6 text-center text-white">

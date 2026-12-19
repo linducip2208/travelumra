@@ -11,6 +11,11 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class StatsOverview extends BaseWidget
 {
+    public static function canView(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance'], true);
+    }
+
     protected function getStats(): array
     {
         $totalJemaah = Pilgrim::count();

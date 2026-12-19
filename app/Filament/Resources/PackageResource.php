@@ -27,7 +27,7 @@ class PackageResource extends Resource
 
     public static function canAccess(): bool
     {
-        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'branch_manager', 'agent']);
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'branch_manager'], true);
     }
 
     public static function form(Schema $schema): Schema

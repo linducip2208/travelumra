@@ -10,6 +10,11 @@ class RevenueChart extends ChartWidget
     public function getHeading(): string|null { return 'Pendapatan 6 Bulan Terakhir'; }
     protected static ?int $sort = 2;
 
+    public static function canView(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance'], true);
+    }
+
     protected function getType(): string
     {
         return 'bar';

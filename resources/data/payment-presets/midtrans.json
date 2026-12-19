@@ -1,0 +1,12 @@
+{
+    "name": "Midtrans",
+    "code": "midtrans",
+    "api_format": "redirect_snap",
+    "base_url": "https://app.sandbox.midtrans.com",
+    "fields": [
+        {"key": "server_key_encrypted", "label": "Server Key", "type": "password"},
+        {"key": "client_key_encrypted", "label": "Client Key", "type": "password"},
+        {"key": "merchant_id", "label": "Merchant ID", "type": "text"}
+    ],
+    "notes": "Daftar di https://midtrans.com. Gunakan sandbox key untuk testing. Server key: SB-Mid-..., Client key: SB-Mid-..."
+}

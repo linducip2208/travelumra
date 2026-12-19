@@ -8,4 +8,5 @@ enum BroadcastChannel: string
     case Email = 'email';
     case PushNotification = 'push_notification';
     case All = 'all';
+    case Internal = 'internal';
 }

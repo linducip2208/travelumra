@@ -29,6 +29,16 @@ class PaymentResource extends Resource
         return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance']);
     }
 
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->whereHas('booking', fn ($q) => $q->where('branch_id', $user->branch_id));
+        }
+        return $query;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
@@ -96,7 +106,38 @@ class PaymentResource extends Resource
                 ),
             ])
             ->defaultSort('created_at', 'desc')
-            ->actions([\Filament\Actions\EditAction::make(), \Filament\Actions\DeleteAction::make()])
+            ->actions([
+                Actions\Action::make('confirm')
+                    ->label('Konfirmasi')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Payment $record) => $record->status === 'pending'
+                        && app(\App\Services\ApprovalService::class)->canConfirmPayment($record, auth()->user()))
+                    ->tooltip(fn (Payment $record) => app(\App\Services\ApprovalService::class)->canConfirmPayment($record, auth()->user())
+                        ? null
+                        : 'Perlu approval ' . (app(\App\Services\ApprovalService::class)->paymentApproverRole($record) ?? 'atasan'))
+                    ->requiresConfirmation()
+                    ->action(fn (Payment $record) => $record->update([
+                        'status' => 'confirmed',
+                        'confirmed_by' => auth()->id(),
+                        'confirmed_at' => now(),
+                    ])),
+                Actions\Action::make('reject')
+                    ->label('Tolak')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->visible(fn (Payment $record) => $record->status === 'pending')
+                    ->form([
+                        Forms\Components\Textarea::make('rejection_reason')->label('Alasan Penolakan')->required(),
+                    ])
+                    ->action(fn (Payment $record, array $data) => $record->update([
+                        'status' => 'rejected',
+                        'rejection_reason' => $data['rejection_reason'],
+                        'confirmed_by' => auth()->id(),
+                    ])),
+                \Filament\Actions\EditAction::make(),
+                \Filament\Actions\DeleteAction::make(),
+            ])
             ->bulkActions([Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()])]);
     }
 

@@ -127,6 +127,15 @@
         <h2 class="text-2xl font-extrabold mb-6">Pesan Paket Ini</h2>
         <form action="{{ route('booking.store', $package->slug) }}" method="POST" class="space-y-6">
             @csrf
+            @if ($errors->any())
+                <div class="bg-red-500/20 border border-red-300/40 text-red-100 rounded-lg p-4 text-sm">
+                    <ul class="list-disc pl-5 space-y-1">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
             {{-- Room Type --}}
             <div>
@@ -164,6 +173,11 @@
                 <div>
                     <label class="block text-sm font-medium mb-1 text-indigo-200">NIK (KTP) *</label>
                     <input type="text" name="nik" required minlength="16" maxlength="16" inputmode="numeric" class="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2.5 text-white placeholder-white/70 text-sm focus:ring-2 focus:ring-white/30 focus:border-white/40 outline-none" placeholder="16 digit NIK">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-indigo-200">Kode Promo (opsional)</label>
+                    <input type="text" name="promo_code" value="{{ old('promo_code') }}" maxlength="50" class="w-full bg-white/10 border border-white/20 rounded-lg px-3 py-2.5 text-white placeholder-white/70 text-sm focus:ring-2 focus:ring-white/30 focus:border-white/40 outline-none" placeholder="Contoh: UMRAH10">
+                    @error('promo_code') <p class="text-red-300 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1 text-indigo-200">Email</label>

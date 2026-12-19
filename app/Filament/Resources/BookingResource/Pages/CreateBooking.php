@@ -1,7 +1,10 @@
 <?php
+
 namespace App\Filament\Resources\BookingResource\Pages;
+
 use App\Filament\Resources\BookingResource;
-use Filament\Actions;
+use App\Models\Invoice;
+use App\Services\ApprovalService;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateBooking extends CreateRecord
@@ -14,16 +17,43 @@ class CreateBooking extends CreateRecord
             $data['agent_id'] = auth()->id();
         }
 
+        if (empty($data['branch_id']) && auth()->user()?->branch_id) {
+            $data['branch_id'] = auth()->user()->branch_id;
+        }
+
+        $packagePrice = (float) ($data['package_price'] ?? 0);
+        $additional = (float) ($data['additional_cost'] ?? 0);
+        $discount = (float) ($data['discount'] ?? 0);
+        $total = max(0, $packagePrice + $additional - $discount);
+        $paid = (float) ($data['paid_amount'] ?? 0);
+
+        $data['total_price'] = $total;
+        $data['paid_amount'] = $paid;
+        $data['remaining_amount'] = max(0, $total - $paid);
+
         return $data;
     }
 
-    protected function mutateFormDataAfterFill(array $data): array
+    protected function afterCreate(): void
     {
-        $pilgrimId = request()->query('pilgrim_id');
-        if ($pilgrimId) {
-            $data['pilgrim_id'] = $pilgrimId;
+        $booking = $this->record;
+
+        if (! $booking->invoices()->exists()) {
+            $remaining = max(0, (float) $booking->total_price - (float) $booking->paid_amount);
+            Invoice::create([
+                'invoice_number' => Invoice::generateInvoiceNumberSafe(),
+                'booking_id' => $booking->id,
+                'pilgrim_id' => $booking->pilgrim_id,
+                'total_amount' => $booking->total_price,
+                'paid_amount' => $booking->paid_amount,
+                'remaining_amount' => $remaining,
+                'status' => $remaining <= 0 ? 'paid' : ($booking->paid_amount > 0 ? 'partial' : 'unpaid'),
+                'due_date' => now()->addDays(7),
+            ]);
         }
 
-        return $data;
+        if ($booking->status === 'pending') {
+            app(ApprovalService::class)->autoFlagForApproval($booking);
+        }
     }
 }

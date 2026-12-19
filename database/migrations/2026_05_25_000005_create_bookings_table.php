@@ -23,7 +23,7 @@ return new class extends Migration
             $table->decimal('paid_amount', 15, 2)->default(0);
             $table->decimal('remaining_amount', 15, 2);
             $table->enum('status', [
-                'pending', 'dp_paid', 'confirmed', 'documents_complete',
+                'pending', 'pending_approval', 'dp_paid', 'confirmed', 'documents_complete',
                 'visa_processing', 'visa_approved', 'visa_rejected',
                 'ready_to_depart', 'departed', 'returned', 'cancelled', 'refunded',
             ])->default('pending');

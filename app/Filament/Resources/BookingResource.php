@@ -28,7 +28,17 @@ class BookingResource extends Resource
 
     public static function canAccess(): bool
     {
-        return true;
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance', 'branch_manager'], true);
+    }
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->where('branch_id', $user->branch_id);
+        }
+        return $query;
     }
 
     public static function form(Schema $schema): Schema
@@ -117,7 +127,7 @@ class BookingResource extends Resource
                 Tables\Columns\TextColumn::make('remaining_amount')->label('Sisa')->money('IDR')->sortable(),
                 Tables\Columns\TextColumn::make('status')->label('Status')->badge()
                     ->color(fn (string $state): string => match ($state) {
-                        'pending' => 'gray', 'dp_paid' => 'warning', 'confirmed' => 'info',
+                        'pending' => 'gray', 'pending_approval' => 'warning', 'dp_paid' => 'warning', 'confirmed' => 'info',
                         'documents_complete' => 'info', 'visa_processing' => 'warning',
                         'visa_approved' => 'success', 'visa_rejected' => 'danger',
                         'ready_to_depart' => 'success', 'departed' => 'primary',

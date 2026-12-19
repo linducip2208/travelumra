@@ -1,0 +1,410 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Broadcast;
+use App\Models\Branch;
+use App\Models\Cluster;
+use App\Models\ExpenseCategory;
+use App\Models\Invoice;
+use App\Models\Package;
+use App\Models\Payment;
+use App\Models\PaymentProvider;
+use App\Models\Pilgrim;
+use App\Models\PromoCode;
+use App\Models\User;
+use Filament\Models\Contracts\FilamentUser;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class HardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function makePackage(array $overrides = []): Package
+    {
+        return Package::create(array_merge([
+            'code' => 'TST-' . uniqid(),
+            'name' => 'Paket Test',
+            'slug' => 'paket-test-' . uniqid(),
+            'type' => 'umrah',
+            'category' => 'reguler',
+            'departure_date' => now()->addMonth(),
+            'return_date' => now()->addMonth()->addDays(9),
+            'duration_days' => 9,
+            'price_quad' => 10000000,
+            'price_triple' => 11000000,
+            'price_double' => 12000000,
+            'price_single' => 15000000,
+            'quota' => 10,
+            'booked_count' => 0,
+            'available_count' => 10,
+            'is_active' => true,
+        ], $overrides));
+    }
+
+    protected function makeBooking(Package $package, array $overrides = []): Booking
+    {
+        $pilgrim = Pilgrim::factory()->create();
+
+        return Booking::create(array_merge([
+            'booking_number' => Booking::generateBookingNumberSafe(),
+            'package_id' => $package->id,
+            'pilgrim_id' => $pilgrim->id,
+            'room_type' => 'quad',
+            'package_price' => 10000000,
+            'total_price' => 10000000,
+            'paid_amount' => 0,
+            'remaining_amount' => 10000000,
+            'status' => 'pending',
+        ], $overrides));
+    }
+
+    protected function makeInvoice(Booking $booking, array $overrides = []): Invoice
+    {
+        return Invoice::create(array_merge([
+            'invoice_number' => Invoice::generateInvoiceNumberSafe(),
+            'booking_id' => $booking->id,
+            'pilgrim_id' => $booking->pilgrim_id,
+            'total_amount' => 10000000,
+            'paid_amount' => 0,
+            'remaining_amount' => 10000000,
+            'status' => 'unpaid',
+            'due_date' => now()->addDays(7),
+        ], $overrides));
+    }
+
+    public function test_user_implements_filament_user_and_inactive_is_blocked(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $this->assertInstanceOf(FilamentUser::class, $admin);
+        $this->assertTrue($admin->canAccessFilament());
+
+        $inactive = User::factory()->create(['role' => 'admin', 'is_active' => false]);
+        $this->assertFalse($inactive->canAccessFilament());
+
+        $agent = User::factory()->create(['role' => 'agent', 'is_active' => true]);
+        $this->assertFalse($agent->canAccessFilament());
+    }
+
+    public function test_confirmed_payment_syncs_invoice_and_booking(): void
+    {
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking, ['total_amount' => 10000000, 'remaining_amount' => 10000000]);
+
+        $payment = Payment::create([
+            'payment_number' => Payment::generatePaymentNumberSafe(),
+            'invoice_id' => $invoice->id,
+            'booking_id' => $booking->id,
+            'amount' => 4000000,
+            'payment_method' => 'transfer',
+            'payment_date' => now(),
+            'status' => 'pending',
+        ]);
+
+        $payment->update(['status' => 'confirmed']);
+
+        $this->assertEquals(4000000, (float) $invoice->fresh()->paid_amount);
+        $this->assertEquals(6000000, (float) $invoice->fresh()->remaining_amount);
+        $this->assertEquals('partial', $invoice->fresh()->status);
+        $this->assertEquals(4000000, (float) $booking->fresh()->paid_amount);
+
+        $second = Payment::create([
+            'payment_number' => Payment::generatePaymentNumberSafe(),
+            'invoice_id' => $invoice->id,
+            'booking_id' => $booking->id,
+            'amount' => 6000000,
+            'payment_method' => 'transfer',
+            'payment_date' => now(),
+            'status' => 'confirmed',
+        ]);
+
+        $this->assertEquals('paid', $invoice->fresh()->status);
+        $this->assertEquals(0, (float) $invoice->fresh()->remaining_amount);
+        $this->assertEquals('dp_paid', $booking->fresh()->status);
+    }
+
+    public function test_broadcast_command_sends_and_marks_sent(): void
+    {
+        $sender = User::factory()->create(['role' => 'admin']);
+        Pilgrim::factory()->create(['is_active' => true, 'registration_number' => 'JMA-TST-0001']);
+        Pilgrim::factory()->create(['is_active' => true, 'registration_number' => 'JMA-TST-0002']);
+
+        $broadcast = Broadcast::create([
+            'sender_id' => $sender->id,
+            'title' => 'Info Kloter',
+            'message' => 'Besok berkumpul jam 7',
+            'channel' => 'internal',
+            'status' => 'scheduled',
+            'scheduled_at' => now()->subMinute(),
+        ]);
+
+        $this->artisan('broadcasts:send')->assertSuccessful();
+
+        $broadcast->refresh();
+        $this->assertEquals('sent', $broadcast->status);
+        $this->assertEquals(2, $broadcast->recipient_count);
+        $this->assertEquals(2, $broadcast->sent_count);
+    }
+
+    public function test_escalate_overdue_command_uses_valid_statuses(): void
+    {
+        $package = $this->makePackage(['available_count' => 5, 'booked_count' => 3]);
+        $oldPending = $this->makeBooking($package);
+        DB::table('bookings')->where('id', $oldPending->id)->update(['created_at' => now()->subDays(10)]);
+        $this->makeInvoice($oldPending, ['due_date' => now()->subDays(2)]);
+
+        $departedPkg = $this->makePackage(['departure_date' => now()->subDay()]);
+        $confirmed = $this->makeBooking($departedPkg, ['status' => 'confirmed']);
+
+        $this->artisan('bookings:escalate-overdue')->assertSuccessful();
+
+        $this->assertEquals('cancelled', $oldPending->fresh()->status);
+        $this->assertEquals('overdue', Invoice::where('booking_id', $oldPending->id)->first()->status);
+        $this->assertEquals('departed', $confirmed->fresh()->status);
+        $this->assertEquals(6, $package->fresh()->available_count);
+    }
+
+    public function test_programmatic_seo_routes_and_sitemap(): void
+    {
+        $package = $this->makePackage(['category' => 'reguler']);
+
+        $this->get('/s/umrah-reguler')->assertStatus(200);
+        $this->get('/s/umrah-ekonomi')->assertStatus(200);
+        $this->get('/s/alternatives-to-' . $package->slug)->assertStatus(200);
+        $this->get('/s/travel-umrah-murah')->assertStatus(200);
+        $this->get('/sitemap.xml')->assertStatus(200);
+
+        $robots = $this->get('/robots.txt')->assertStatus(200)->getContent();
+        $this->assertStringContainsString('Sitemap: ' . config('app.url') . '/sitemap.xml', $robots);
+        $this->assertStringNotContainsString('Allow: /\\$', $robots);
+    }
+
+    public function test_budget_seo_page_without_packages(): void
+    {
+        $this->get('/s/travel-umrah-murah')->assertStatus(200);
+    }
+
+    public function test_booking_success_requires_signature_or_session(): void
+    {
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+
+        $this->get('/booking/' . $booking->booking_number . '/success')->assertStatus(403);
+
+        $signed = URL::temporarySignedRoute('booking.success', now()->addMinutes(10), [
+            'bookingNumber' => $booking->booking_number,
+        ]);
+        $this->get($signed)->assertStatus(200);
+    }
+
+    public function test_booking_with_promo_code_applies_discount(): void
+    {
+        $package = $this->makePackage(['slug' => 'promo-paket']);
+        PromoCode::create([
+            'code' => 'HEMAT10',
+            'type' => 'percentage',
+            'value' => 10,
+            'max_discount' => 1000000,
+            'is_active' => true,
+        ]);
+
+        $response = $this->post('/booking/promo-paket', [
+            'full_name' => 'Jamaah Promo',
+            'phone' => '08123456789',
+            'nik' => '1234567890123456',
+            'room_type' => 'quad',
+            'payment_method' => 'transfer',
+            'promo_code' => 'hemat10',
+        ]);
+
+        $response->assertRedirect();
+        $booking = Booking::whereHas('pilgrim', fn ($q) => $q->where('full_name', 'Jamaah Promo'))->first();
+        $this->assertNotNull($booking);
+        $this->assertEquals(1000000, (float) $booking->discount);
+        $this->assertEquals(9000000, (float) $booking->total_price);
+        $this->assertEquals(9000000, (float) $booking->invoices()->first()->total_amount);
+        $this->assertEquals(1, PromoCode::where('code', 'HEMAT10')->first()->used_count);
+    }
+
+    public function test_payment_finish_rejects_order_ref_from_another_invoice(): void
+    {
+        PaymentProvider::create([
+            'name' => 'Sim', 'code' => 'simulator', 'api_format' => 'simulator',
+            'is_active' => true, 'is_default' => true, 'sort_order' => 1,
+        ]);
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking);
+
+        $this->get('/payment/' . $invoice->id . '/finish?order_id=INV-LAIN-12345')->assertRedirect();
+        $this->assertEquals('unpaid', $invoice->fresh()->status);
+    }
+
+    public function test_report_pdf_authorization_and_real_pdf(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $package = $this->makePackage();
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $booking = $this->makeBooking($package, ['branch_id' => $branchA->id]);
+        $invoice = $this->makeInvoice($booking);
+
+        $bmB = User::factory()->create(['role' => 'branch_manager', 'branch_id' => $branchB->id, 'is_active' => true]);
+        $this->actingAs($bmB)->get('/download/invoice/' . $invoice->id)->assertStatus(403);
+        $this->actingAs($bmB)->get('/download/laporan-penjualan')->assertStatus(403);
+
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $res = $this->actingAs($admin)->get('/download/invoice/' . $invoice->id);
+        $res->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', $res->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF', $res->streamedContent() ?: file_get_contents($res->baseResponse->getFile()->getPathname()));
+    }
+
+    public function test_api_document_upload_maps_legacy_type_and_stores_metadata(): void
+    {
+        Storage::fake('local');
+        $pilgrim = Pilgrim::factory()->create(['is_active' => true]);
+        $token = $pilgrim->createToken('pilgrim-app')->plainTextToken;
+
+        $res = $this->withHeader('Authorization', 'Bearer ' . $token)->post('/api/me/documents/upload', [
+            'type' => 'paspor',
+            'file' => UploadedFile::fake()->create('paspor.pdf', 100, 'application/pdf'),
+        ]);
+
+        $res->assertStatus(201);
+        $this->assertDatabaseHas('pilgrim_documents', [
+            'pilgrim_id' => $pilgrim->id,
+            'type' => 'passport',
+            'original_name' => 'paspor.pdf',
+        ]);
+    }
+
+    public function test_payment_approval_threshold_gates_confirmation(): void
+    {
+        \App\Models\ApprovalThreshold::create([
+            'entity_type' => 'payment',
+            'min_amount' => 5000000,
+            'approver_role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking);
+        $payment = Payment::create([
+            'payment_number' => Payment::generatePaymentNumberSafe(),
+            'invoice_id' => $invoice->id,
+            'booking_id' => $booking->id,
+            'amount' => 6000000,
+            'payment_method' => 'transfer',
+            'payment_date' => now(),
+            'status' => 'pending',
+        ]);
+
+        $service = app(\App\Services\ApprovalService::class);
+        $finance = User::factory()->create(['role' => 'finance']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $superAdmin = User::factory()->create(['role' => 'super_admin']);
+
+        $this->assertFalse($service->canConfirmPayment($payment, $finance));
+        $this->assertTrue($service->canConfirmPayment($payment, $admin));
+        $this->assertTrue($service->canConfirmPayment($payment, $superAdmin));
+    }
+
+    public function test_admin_pages_render_for_super_admin(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $urls = [
+            '/admin',
+            '/admin/bookings',
+            '/admin/bookings/create',
+            '/admin/pilgrims',
+            '/admin/pilgrims/create',
+            '/admin/invoices',
+            '/admin/invoices/create',
+            '/admin/payments',
+            '/admin/payments/create',
+            '/admin/refunds',
+            '/admin/refunds/create',
+            '/admin/expense-categories',
+            '/admin/approval-thresholds',
+            '/admin/currency-rates',
+            '/admin/payment-providers',
+            '/admin/payment-providers/create',
+            '/admin/settings',
+            '/admin/laporan-penjualan',
+            '/admin/laporan-keuangan',
+            '/admin/laporan-operasional',
+            '/admin/leads',
+            '/admin/clusters',
+            '/admin/visas',
+            '/admin/pilgrim-documents',
+        ];
+
+        foreach ($urls as $url) {
+            $res = $this->actingAs($admin)->get($url);
+            $res->assertStatus(200, "Halaman {$url} gagal dirender (status {$res->status()}).");
+        }
+    }
+
+    public function test_branch_manager_cannot_open_global_finance_pages(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $bm = User::factory()->create(['role' => 'branch_manager', 'is_active' => true]);
+
+        $this->actingAs($bm)->get('/admin/laporan-keuangan')->assertStatus(403);
+        $this->actingAs($bm)->get('/admin/laporan-penjualan')->assertStatus(403);
+    }
+
+    public function test_muthawif_api_login_issues_token(): void
+    {
+        $muthawif = User::factory()->create([
+            'email' => 'muthawif@example.test',
+            'password' => 'rahasia123',
+            'role' => 'muthawif',
+            'is_muthawif' => true,
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/api/muthawif/login', [
+            'email' => 'muthawif@example.test',
+            'password' => 'rahasia123',
+        ])->assertStatus(200)->assertJsonStructure(['data' => ['token']]);
+
+        $this->postJson('/api/muthawif/login', [
+            'email' => 'muthawif@example.test',
+            'password' => 'salah',
+        ])->assertStatus(401);
+    }
+
+    public function test_muthawif_emergency_rejects_pilgrim_outside_cluster(): void
+    {
+        $package = $this->makePackage();
+        $muthawif = User::factory()->create(['role' => 'muthawif', 'is_muthawif' => true, 'is_active' => true]);
+        $cluster = Cluster::create([
+            'code' => 'CL-TST', 'name' => 'Kloter Test', 'package_id' => $package->id,
+            'muthawif_id' => $muthawif->id, 'capacity' => 10, 'booked_count' => 0, 'status' => 'scheduled',
+        ]);
+        $otherPilgrim = Pilgrim::factory()->create();
+
+        $token = $muthawif->createToken('muthawif-app')->plainTextToken;
+        $res = $this->withHeader('Authorization', 'Bearer ' . $token)->postJson('/api/muthawif/emergency', [
+            'cluster_id' => $cluster->id,
+            'pilgrim_id' => $otherPilgrim->id,
+            'type' => 'medical',
+            'description' => 'Pingsan',
+            'priority' => 'high',
+        ]);
+
+        $res->assertStatus(422);
+    }
+}

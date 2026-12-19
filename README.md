@@ -33,7 +33,7 @@ npm run build
 # Laragon: akses langsung ke http://travelumrah.test
 ```
 
-## Demo Accounts
+## Demo Accounts (development only — DatabaseSeeder diblokir di production)
 
 | Role | Email | Password |
 |---|---|---|
@@ -115,11 +115,11 @@ npm run build
 ### API Mobile (Sanctum)
 - **Public:** daftar paket, detail paket, featured packages, submit lead
 - **Jamaah:** profil, update profil, bookings, invoices, pembayaran, dokumen, itinerary
-- **Muthawif:** kloter, daftar jamaah, absensi harian, laporan harian, emergency report
+- **Muthawif:** login (`POST /api/muthawif/login`), kloter, daftar jamaah, absensi harian, laporan harian, emergency report
 
 ### Integrasi
-- **Payment Gateway:** 13 preset Indonesia siap pilih (Midtrans, Xendit, Tripay, Doku, OY!, iPaymu, Faspay, Nicepay, Doku Wallet, Artajasa, Finnet, QRIS, LinkAja) — auto-fill nama/code/format/URL
-- 7 format API: simulator, redirect_snap, redirect, redirect_tripay, direct_api, ewallet, qr
+- **Payment Gateway:** preset Indonesia siap pilih (Midtrans, Tripay, Xendit) + simulator — auto-fill nama/code/format/URL
+- Format API terintegrasi: simulator, redirect_snap (Midtrans), redirect_tripay (Tripay), redirect_xendit (Xendit)
 - API key terenkripsi AES-256-CBC
 - User input sendiri provider, tanpa hardcode
 
@@ -141,7 +141,7 @@ Halaman SEO di-generate otomatis di route `/s/`:
 |---|---|
 | `/s/paket-umrah-{bulan}-{tahun}` | Paket per bulan |
 | `/s/best-umrah-packages-{tahun}` | Top 10 terpopuler |
-| `/s/umrah-{kategori}` | Filter kategori (ekonomi/standard/vip/vvip) |
+| `/s/umrah-{kategori}` | Filter kategori (reguler/vip/eksklusif; alias ekonomi/standard/vvip) |
 | `/s/umrah-dari-{kota}` | Filter kota keberangkatan |
 | `/s/compare/{a}-vs-{b}` | Head-to-head comparison |
 | `/s/alternatives-to-{slug}` | Paket alternatif |

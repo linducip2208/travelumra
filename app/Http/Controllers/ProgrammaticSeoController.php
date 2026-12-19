@@ -12,6 +12,21 @@ class ProgrammaticSeoController extends Controller
 {
     protected array $validCategories = ['reguler', 'vip', 'eksklusif'];
 
+    protected array $categoryAliases = [
+        'reguler' => 'reguler',
+        'ekonomi' => 'reguler',
+        'vip' => 'vip',
+        'standard' => 'vip',
+        'eksklusif' => 'eksklusif',
+        'vvip' => 'eksklusif',
+    ];
+
+    protected array $categoryLabels = [
+        'reguler' => 'Reguler',
+        'vip' => 'VIP',
+        'eksklusif' => 'Eksklusif',
+    ];
+
     protected function settings(): array
     {
         return [
@@ -109,20 +124,16 @@ class ProgrammaticSeoController extends Controller
     public function packageByCategory($kategori)
     {
         $kategori = strtolower($kategori);
-        if (!in_array($kategori, $this->validCategories)) {
+        if (!isset($this->categoryAliases[$kategori])) {
             // Try as airline name
             return $this->byAirline($kategori);
         }
 
-        $categoryLabel = [
-            'ekonomi' => 'Ekonomi',
-            'standard' => 'Standard',
-            'vip' => 'VIP',
-            'vvip' => 'VVIP',
-        ][$kategori];
+        $canonical = $this->categoryAliases[$kategori];
+        $categoryLabel = $this->categoryLabels[$canonical];
 
         $packages = Package::where('is_active', true)
-            ->where('category', $kategori)
+            ->where('category', $canonical)
             ->orderBy('departure_date')
             ->take(20)
             ->get();
@@ -256,7 +267,7 @@ class ProgrammaticSeoController extends Controller
             ])->toArray(),
         ];
 
-        return $this->renderSeoResult($title, $description, $packages, $jsonld, $content);
+        return $this->renderSeoResult($title, $description, $alternatives, $jsonld, $content);
     }
 
     public function budgetUmrah()
@@ -488,7 +499,7 @@ class ProgrammaticSeoController extends Controller
     public function robots()
     {
         $content = "User-agent: *\n";
-        $content .= "Allow: /\$\n";
+        $content .= "Allow: /\n";
         $content .= "Allow: /docs\n";
         $content .= "Allow: /blog\n";
         $content .= "Allow: /faq\n";
@@ -499,7 +510,7 @@ class ProgrammaticSeoController extends Controller
         $content .= "Allow: /s/\n";
         $content .= "Disallow: /admin\n";
         $content .= "Disallow: /api\n";
-        $content .= "Sitemap: " . config('app.url') . "/sitemap/sitemap.xml\n";
+        $content .= "Sitemap: " . config('app.url') . "/sitemap.xml\n";
 
         return response($content, 200, ['Content-Type' => 'text/plain']);
     }
@@ -629,10 +640,10 @@ class ProgrammaticSeoController extends Controller
     {
         $count = $packages->count();
         $featureDesc = match ($categoryLabel) {
-            'Ekonomi' => 'harga terjangkau dengan fasilitas standar yang tetap nyaman',
+            'Reguler' => 'harga terjangkau dengan fasilitas standar yang tetap nyaman',
             'Standard' => 'keseimbangan antara harga dan fasilitas premium',
             'VIP' => 'fasilitas premium dan hotel bintang 4-5 dekat Masjidil Haram',
-            'VVIP' => 'layanan eksklusif, hotel bintang 5 dengan lokasi terbaik',
+            'Eksklusif', 'VVIP' => 'layanan eksklusif, hotel bintang 5 dengan lokasi terbaik',
             default => 'berbagai pilihan fasilitas dan harga',
         };
 
@@ -664,6 +675,11 @@ class ProgrammaticSeoController extends Controller
 
     protected function generateBudgetContent($packages): string
     {
+        if ($packages->isEmpty()) {
+            return "Belum ada paket umrah hemat yang tersedia saat ini. Hubungi tim kami untuk informasi paket umrah terbaru "
+                . "dan penawaran harga terbaik sesuai jadwal keberangkatan yang Anda inginkan.";
+        }
+
         $count = $packages->count();
         $cheapest = $packages->first();
         $price = $this->priceRange($cheapest);

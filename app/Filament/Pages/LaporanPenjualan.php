@@ -25,6 +25,11 @@ class LaporanPenjualan extends Page implements HasForms
 
     public ?array $data = [];
 
+    public static function canAccess(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance'], true);
+    }
+
     public function mount(): void
     {
         $this->form->fill([
@@ -128,48 +133,30 @@ class LaporanPenjualan extends Page implements HasForms
         $labels = [];
         $data = [];
 
-        $query = Payment::query()
+        $payments = Payment::query()
             ->where('status', 'confirmed')
             ->whereDate('payment_date', '>=', $dateFrom)
-            ->whereDate('payment_date', '<=', $dateTo);
+            ->whereDate('payment_date', '<=', $dateTo)
+            ->get(['payment_date', 'amount']);
 
-        switch ($groupBy) {
-            case 'harian':
-                $results = (clone $query)
-                    ->selectRaw('DATE(payment_date) as period, SUM(amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = date('d/m', strtotime($row->period));
-                    $data[] = (float) $row->total;
-                }
-                break;
+        $periodOf = fn ($date) => match ($groupBy) {
+            'harian' => \Carbon\Carbon::parse($date)->format('Y-m-d'),
+            'tahunan' => \Carbon\Carbon::parse($date)->format('Y'),
+            default => \Carbon\Carbon::parse($date)->format('Y-m'),
+        };
 
-            case 'tahunan':
-                $results = (clone $query)
-                    ->selectRaw('YEAR(payment_date) as period, SUM(amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = (string) $row->period;
-                    $data[] = (float) $row->total;
-                }
-                break;
+        $grouped = $payments
+            ->groupBy(fn ($p) => $periodOf($p->payment_date))
+            ->map(fn ($rows) => (float) $rows->sum('amount'))
+            ->sortKeys();
 
-            case 'bulanan':
-            default:
-                $results = (clone $query)
-                    ->selectRaw("DATE_FORMAT(payment_date, '%Y-%m') as period, SUM(amount) as total")
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = date('M Y', strtotime($row->period . '-01'));
-                    $data[] = (float) $row->total;
-                }
-                break;
+        foreach ($grouped as $period => $total) {
+            $labels[] = match ($groupBy) {
+                'harian' => date('d/m', strtotime($period)),
+                'tahunan' => (string) $period,
+                default => date('M Y', strtotime($period . '-01')),
+            };
+            $data[] = $total;
         }
 
         return [

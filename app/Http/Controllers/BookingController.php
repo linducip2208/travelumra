@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Package;
-use App\Models\Pilgrim;
 use App\Models\Payment;
+use App\Models\PaymentProvider;
+use App\Models\Pilgrim;
+use App\Models\PromoCode;
 use App\Http\Requests\BookingStoreRequest;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
@@ -33,7 +37,7 @@ class BookingController extends Controller
         $validated = $request->validated();
 
         try {
-            /** @var array{booking: Booking, invoice: Invoice} $result */
+            /** @var array{booking: Booking, invoice: Invoice, package: Package} $result */
             $result = DB::transaction(function () use ($validated, $slug) {
                 $package = Package::where('slug', $slug)->where('is_active', true)
                     ->lockForUpdate()
@@ -73,7 +77,31 @@ class BookingController extends Controller
 
                 $roomType = $validated['room_type'];
                 $priceField = 'price_' . $roomType;
-                $packagePrice = $package->$priceField ?? $package->price_quad;
+                $packagePrice = (float) ($package->$priceField ?? $package->price_quad);
+
+                $promo = null;
+                $discount = 0.0;
+                if (! empty($validated['promo_code'])) {
+                    $promo = PromoCode::whereRaw('UPPER(code) = ?', [strtoupper(trim($validated['promo_code']))])
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $promo || ! $promo->isValid($packagePrice)) {
+                        throw ValidationException::withMessages([
+                            'promo_code' => 'Kode promo tidak valid, sudah kedaluwarsa, atau tidak memenuhi syarat.',
+                        ]);
+                    }
+
+                    if ($promo->package_id && (int) $promo->package_id !== (int) $package->id) {
+                        throw ValidationException::withMessages([
+                            'promo_code' => 'Kode promo tidak berlaku untuk paket ini.',
+                        ]);
+                    }
+
+                    $discount = min($packagePrice, (float) $promo->calculateDiscount($packagePrice));
+                }
+
+                $totalPrice = max(0, $packagePrice - $discount);
 
                 $booking = Booking::create([
                     'booking_number' => Booking::generateBookingNumberSafe(),
@@ -82,20 +110,25 @@ class BookingController extends Controller
                     'room_type' => $roomType,
                     'package_price' => $packagePrice,
                     'additional_cost' => 0,
-                    'discount' => 0,
-                    'total_price' => $packagePrice,
+                    'discount' => $discount,
+                    'total_price' => $totalPrice,
                     'paid_amount' => 0,
-                    'remaining_amount' => $packagePrice,
+                    'remaining_amount' => $totalPrice,
                     'status' => 'pending',
                 ]);
+
+                if ($promo) {
+                    $booking->promoCodes()->attach($promo->id, ['discount_amount' => $discount]);
+                    $promo->increment('used_count');
+                }
 
                 $invoice = Invoice::create([
                     'invoice_number' => Invoice::generateInvoiceNumberSafe(),
                     'booking_id' => $booking->id,
                     'pilgrim_id' => $pilgrim->id,
-                    'total_amount' => $packagePrice,
+                    'total_amount' => $totalPrice,
                     'paid_amount' => 0,
-                    'remaining_amount' => $packagePrice,
+                    'remaining_amount' => $totalPrice,
                     'status' => 'unpaid',
                     'due_date' => now()->addDays(7),
                 ]);
@@ -111,6 +144,8 @@ class BookingController extends Controller
 
                 return compact('booking', 'invoice', 'package');
             });
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::warning('Booking store failed', ['slug' => $slug, 'error' => $e->getMessage()]);
             return back()->with('error', 'Maaf, kuota paket ini sudah penuh atau booking gagal. Silakan coba lagi.');
@@ -118,52 +153,55 @@ class BookingController extends Controller
 
         $booking = $result['booking'];
         $invoice = $result['invoice'];
+        $request->session()->put('booking_access.' . $booking->id, true);
 
         // Payment gateway redirect
         if ($validated['payment_method'] === 'gateway') {
-            $provider = \App\Models\PaymentProvider::findOrFail($validated['payment_provider_id']);
+            $provider = PaymentProvider::active()->findOrFail($validated['payment_provider_id']);
             $gateway = app(PaymentGatewayService::class)->setProvider($provider);
 
             try {
-                $result = $gateway->createTransaction($invoice, [
+                $gatewayResult = $gateway->createTransaction($invoice, [
                     'payment_channel' => $validated['payment_channel'] ?? null,
                 ]);
 
-                if (!empty($result['error'])) {
-                    return redirect()->route('booking.success', $booking->booking_number)
-                        ->with('gateway_error', $result['message'] ?? 'Pembayaran gagal.');
+                if (!empty($gatewayResult['error'])) {
+                    return $this->successRedirect($booking)
+                        ->with('gateway_error', $gatewayResult['message'] ?? 'Pembayaran gagal.');
                 }
 
-                if (! empty($result['redirect_url'])) {
-                    return redirect()->away($result['redirect_url']);
+                if (! empty($gatewayResult['redirect_url'])) {
+                    return redirect()->away($gatewayResult['redirect_url']);
                 }
-                if (! empty($result['token'])) {
-                    return redirect()->route('booking.pay', $invoice->id)
-                        ->with('snap_token', $result['token']);
+                if (! empty($gatewayResult['token'])) {
+                    $request->session()->put('snap_token', $gatewayResult['token']);
+                    return redirect()->route('booking.pay', $invoice->id);
                 }
 
-                return redirect()->route('booking.success', $booking->booking_number);
+                return $this->successRedirect($booking);
             } catch (\Exception $e) {
                 Log::error('Payment gateway error', [
                     'provider_id' => $validated['payment_provider_id'] ?? null,
+                    'error' => $e->getMessage(),
                 ]);
-                return redirect()->route('booking.success', $booking->booking_number)
+                return $this->successRedirect($booking)
                     ->with('gateway_error', 'Pembayaran gateway gagal: ' . $e->getMessage());
             }
         }
 
-        return redirect()->route('booking.success', $booking->booking_number);
+        return $this->successRedirect($booking);
     }
 
-    public function pay(Invoice $invoice)
+    public function pay(Request $request, Invoice $invoice)
     {
         $booking = $invoice->booking;
-        $snapToken = session('snap_token');
-        $provider = app(PaymentGatewayService::class)->getProvider();
+        $snapToken = $request->session()->get('snap_token');
+        $gateway = app(PaymentGatewayService::class);
+        $provider = $gateway->resolveProviderForInvoice($invoice) ?? $gateway->getProvider();
 
         if (! $snapToken || ! $provider) {
-        return redirect()->route('booking.success', $booking->booking_number);
-    }
+            return $this->successRedirect($booking);
+        }
 
         $clientKey = $provider->getDecryptedClientKey();
         $isProduction = ! str_contains($provider->base_url ?? '', 'sandbox');
@@ -176,21 +214,27 @@ class BookingController extends Controller
         // JANGAN pernah mark-paid dari query param. Verifikasi server-side ke gateway.
         $booking = $invoice->booking;
         $gateway = app(PaymentGatewayService::class);
+        $provider = $gateway->resolveProviderForInvoice($invoice);
+        if ($provider) {
+            $gateway->setProvider($provider);
+        }
 
-        $ref = $request->query('order_id') ?? $request->query('merchant_ref') ?? $request->query('ref');
+        $ref = $request->query('order_id') ?? $request->query('merchant_ref') ?? $request->query('external_id') ?? $request->query('ref');
         $serverStatus = $gateway->verifyServerStatus($invoice, $ref ? (string) $ref : null);
 
         if ($serverStatus === 'confirmed' && $invoice->status !== 'paid') {
             $gateway->markInvoicePaid($invoice->fresh());
         }
 
-        return redirect()->route('booking.success', $booking->booking_number);
+        $request->session()->put('booking_access.' . $booking->id, true);
+
+        return $this->successRedirect($booking);
     }
 
-    public function callback(Request $request, Invoice $invoice)
+    public function callback(Request $request, ?Invoice $invoice = null)
     {
         $gateway = app(PaymentGatewayService::class);
-        $payment = $gateway->handleCallback($request->all(), $request);
+        $payment = $gateway->handleCallback($request->all(), $request, $invoice);
 
         if (! $payment) {
             return response()->json(['status' => 'invalid_signature_or_not_found'], 400);
@@ -204,6 +248,15 @@ class BookingController extends Controller
         if (! app()->environment(['local', 'testing'])) {
             abort(404);
         }
+
+        $hasPendingSimulator = Payment::where('invoice_id', $invoice->id)
+            ->where('status', 'pending')
+            ->where('payment_method', 'simulator')
+            ->exists();
+        if (! $hasPendingSimulator && $invoice->status !== 'paid') {
+            abort(404);
+        }
+
         $invoice->load(['booking.package', 'booking.pilgrim']);
 
         return view('booking.simulator', [
@@ -219,50 +272,66 @@ class BookingController extends Controller
         }
         $invoice->load('booking');
 
-        // Hanya untuk provider simulator & invoice belum lunas
         if ($invoice->status === 'paid') {
-            return redirect()->route('booking.success', $invoice->booking->booking_number);
+            $request->session()->put('booking_access.' . $invoice->booking->id, true);
+            return $this->successRedirect($invoice->booking)->with('simulator', true);
         }
 
-        DB::transaction(function () use ($invoice) {
-            $fresh = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
-            if (! $fresh || $fresh->status === 'paid') {
+        $pendingPayment = Payment::where('invoice_id', $invoice->id)
+            ->where('status', 'pending')
+            ->where('payment_method', 'simulator')
+            ->latest()
+            ->first();
+
+        if (! $pendingPayment) {
+            abort(404);
+        }
+
+        DB::transaction(function () use ($pendingPayment) {
+            $freshPayment = Payment::whereKey($pendingPayment->id)->lockForUpdate()->first();
+            if (! $freshPayment || $freshPayment->status !== 'pending') {
                 return;
             }
-            $fresh->update([
-                'paid_amount' => $fresh->total_amount,
-                'remaining_amount' => 0,
-                'status' => 'paid',
+            $freshPayment->update([
+                'status' => 'confirmed',
+                'confirmed_at' => now(),
             ]);
-
-            $fresh->booking->update([
-                'paid_amount' => $fresh->booking->total_price,
-                'remaining_amount' => 0,
-                'status' => 'dp_paid',
-            ]);
-
-            $pendingPayment = Payment::where('invoice_id', $fresh->id)
-                ->where('status', 'pending')
-                ->latest()
-                ->lockForUpdate()
-                ->first();
-            if ($pendingPayment) {
-                $pendingPayment->update(['status' => 'confirmed']);
-            }
+            $freshPayment->syncInvoiceAndBooking();
         });
 
-        return redirect()->route('booking.success', $invoice->booking->booking_number)
-            ->with('simulator', true);
+        $request->session()->put('booking_access.' . $invoice->booking->id, true);
+
+        return $this->successRedirect($invoice->booking)->with('simulator', true);
     }
 
-    public function success(string $bookingNumber)
+    public function success(Request $request, string $bookingNumber)
     {
         $booking = Booking::where('booking_number', $bookingNumber)
             ->with(['package', 'pilgrim', 'invoices'])
             ->firstOrFail();
 
-        $invoice = $booking->invoices->first();
+        $allowed = $request->session()->get('booking_access.' . $booking->id)
+            || $request->hasValidSignature()
+            || (auth()->check() && auth()->user()->canAccessFilament());
 
-        return view('booking.success', compact('booking', 'invoice'));
+        if (! $allowed) {
+            abort(403, 'Link booking tidak valid atau sudah kedaluwarsa. Silakan login ke portal jamaah.');
+        }
+
+        $invoice = $booking->invoices->first();
+        $branch = $booking->branch
+            ?? \App\Models\Branch::where('type', 'main')->first()
+            ?? \App\Models\Branch::first();
+
+        return view('booking.success', compact('booking', 'invoice', 'branch'));
+    }
+
+    protected function successRedirect(Booking $booking)
+    {
+        return redirect()->to(URL::temporarySignedRoute(
+            'booking.success',
+            now()->addDays(30),
+            ['bookingNumber' => $booking->booking_number]
+        ));
     }
 }

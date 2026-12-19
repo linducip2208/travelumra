@@ -70,15 +70,32 @@ class PilgrimController extends Controller
         }
         \Illuminate\Support\Facades\Gate::forUser($pilgrim)->authorize('viewPilgrim', $booking);
 
-        $itineraries = Itinerary::where('package_id', $booking->package_id)
-            ->orderBy('day_number')
-            ->get();
+        // Prioritaskan itinerary per kloter (itinerary_days + activities),
+        // fallback ke itinerary lama per paket (tabel itineraries).
+        $clusterIds = \Illuminate\Support\Facades\DB::table('cluster_pilgrim')
+            ->where('booking_id', $booking->id)
+            ->pluck('cluster_id');
+
+        $itineraryDays = collect();
+        if ($clusterIds->isNotEmpty()) {
+            $itineraryDays = \App\Models\ItineraryDay::whereIn('cluster_id', $clusterIds)
+                ->with('activities')
+                ->orderBy('day_number')
+                ->get();
+        }
+
+        $itineraries = $itineraryDays->isNotEmpty()
+            ? $itineraryDays
+            : Itinerary::where('package_id', $booking->package_id)
+                ->orderBy('day_number')
+                ->get();
 
         return response()->json([
             'success' => true,
             'data' => [
                 'booking' => $booking->load('package'),
                 'itinerary' => $itineraries,
+                'source' => $itineraryDays->isNotEmpty() ? 'cluster' : 'package',
             ],
         ]);
     }
@@ -159,18 +176,29 @@ class PilgrimController extends Controller
         }
 
         $validated = $request->validate([
-            'type' => 'required|string|in:ktp,kk,paspor,foto,vaksin,medical,lainnya',
+            'type' => 'required|string|in:ktp,kk,paspor,passport,foto,photo,vaksin,vaccine,medical,marriage_book,birth_cert,bank_account,lainnya,other',
             'file' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
         ]);
 
-        $filePath = $request->file('file')->store('documents/' . $pilgrim->id, 'local');
+        $typeMap = [
+            'paspor' => 'passport',
+            'foto' => 'photo',
+            'vaksin' => 'vaccine',
+            'lainnya' => 'other',
+        ];
+        $type = $typeMap[$validated['type']] ?? $validated['type'];
+
+        $file = $request->file('file');
+        $filePath = $file->store('documents/' . $pilgrim->id, 'local');
 
         $document = PilgrimDocument::create([
             'pilgrim_id' => $pilgrim->id,
-            'type' => $validated['type'],
+            'type' => $type,
             'file_path' => $filePath,
+            'original_name' => $file->getClientOriginalName(),
+            'mime_type' => $file->getClientMimeType(),
+            'size' => $file->getSize(),
             'status' => 'pending',
-            'created_by' => $pilgrim->id,
         ]);
 
         return response()->json([

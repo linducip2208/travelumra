@@ -26,6 +26,11 @@ class LaporanKeuangan extends Page implements HasForms
 
     public ?array $data = [];
 
+    public static function canAccess(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance'], true);
+    }
+
     public function mount(): void
     {
         $this->form->fill([
@@ -138,91 +143,41 @@ class LaporanKeuangan extends Page implements HasForms
         $revenueData = [];
         $collectedData = [];
 
-        switch ($groupBy) {
-            case 'harian':
-                $results = Payment::query()
-                    ->where('status', 'confirmed')
-                    ->whereDate('payment_date', '>=', $dateFrom)
-                    ->whereDate('payment_date', '<=', $dateTo)
-                    ->selectRaw('DATE(payment_date) as period, SUM(amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = date('d/m', strtotime($row->period));
-                    $collectedData[] = (float) $row->total;
-                }
+        $periodOf = fn ($date) => match ($groupBy) {
+            'harian' => \Carbon\Carbon::parse($date)->format('Y-m-d'),
+            'tahunan' => \Carbon\Carbon::parse($date)->format('Y'),
+            default => \Carbon\Carbon::parse($date)->format('Y-m'),
+        };
 
-                $invResults = Invoice::query()
-                    ->whereDate('created_at', '>=', $dateFrom)
-                    ->whereDate('created_at', '<=', $dateTo)
-                    ->selectRaw('DATE(created_at) as period, SUM(total_amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
+        $payments = Payment::query()
+            ->where('status', 'confirmed')
+            ->whereDate('payment_date', '>=', $dateFrom)
+            ->whereDate('payment_date', '<=', $dateTo)
+            ->get(['payment_date', 'amount']);
 
-                $invMap = $invResults->pluck('total', 'period');
-                foreach ($results as $row) {
-                    $revenueData[] = (float) ($invMap[$row->period] ?? 0);
-                }
-                break;
+        $collected = $payments
+            ->groupBy(fn ($p) => $periodOf($p->payment_date))
+            ->map(fn ($rows) => (float) $rows->sum('amount'));
 
-            case 'tahunan':
-                $results = Payment::query()
-                    ->where('status', 'confirmed')
-                    ->whereDate('payment_date', '>=', $dateFrom)
-                    ->whereDate('payment_date', '<=', $dateTo)
-                    ->selectRaw('YEAR(payment_date) as period, SUM(amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = (string) $row->period;
-                    $collectedData[] = (float) $row->total;
-                }
+        $invoices = Invoice::query()
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->get(['created_at', 'total_amount']);
 
-                $invResults = Invoice::query()
-                    ->whereDate('created_at', '>=', $dateFrom)
-                    ->whereDate('created_at', '<=', $dateTo)
-                    ->selectRaw('YEAR(created_at) as period, SUM(total_amount) as total')
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
+        $revenue = $invoices
+            ->groupBy(fn ($i) => $periodOf($i->created_at))
+            ->map(fn ($rows) => (float) $rows->sum('total_amount'));
 
-                $invMap = $invResults->pluck('total', 'period');
-                foreach ($results as $row) {
-                    $revenueData[] = (float) ($invMap[$row->period] ?? 0);
-                }
-                break;
+        $periods = $collected->keys()->merge($revenue->keys())->unique()->sort()->values();
 
-            case 'bulanan':
-            default:
-                $results = Payment::query()
-                    ->where('status', 'confirmed')
-                    ->whereDate('payment_date', '>=', $dateFrom)
-                    ->whereDate('payment_date', '<=', $dateTo)
-                    ->selectRaw("DATE_FORMAT(payment_date, '%Y-%m') as period, SUM(amount) as total")
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-                foreach ($results as $row) {
-                    $labels[] = date('M Y', strtotime($row->period . '-01'));
-                    $collectedData[] = (float) $row->total;
-                }
-
-                $invResults = Invoice::query()
-                    ->whereDate('created_at', '>=', $dateFrom)
-                    ->whereDate('created_at', '<=', $dateTo)
-                    ->selectRaw("DATE_FORMAT(created_at, '%Y-%m') as period, SUM(total_amount) as total")
-                    ->groupBy('period')
-                    ->orderBy('period')
-                    ->get();
-
-                $invMap = $invResults->pluck('total', 'period');
-                foreach ($results as $row) {
-                    $revenueData[] = (float) ($invMap[$row->period] ?? 0);
-                }
-                break;
+        foreach ($periods as $period) {
+            $labels[] = match ($groupBy) {
+                'harian' => date('d/m', strtotime($period)),
+                'tahunan' => (string) $period,
+                default => date('M Y', strtotime($period . '-01')),
+            };
+            $revenueData[] = (float) ($revenue[$period] ?? 0);
+            $collectedData[] = (float) ($collected[$period] ?? 0);
         }
 
         return [

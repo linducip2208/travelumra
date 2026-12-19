@@ -5,6 +5,7 @@ namespace App\Enums;
 enum BookingStatus: string
 {
     case Pending = 'pending';
+    case PendingApproval = 'pending_approval';
     case DpPaid = 'dp_paid';
     case Confirmed = 'confirmed';
     case DocumentsComplete = 'documents_complete';

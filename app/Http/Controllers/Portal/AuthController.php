@@ -41,17 +41,24 @@ class AuthController extends Controller
         $request->session()->put('portal_otp_expires', now()->addMinutes(5)->timestamp);
         $request->session()->put('portal_otp_attempts', 0);
 
+        $sent = false;
         try {
-            app(\App\Services\WhatsAppService::class)->send(
+            $sent = app(\App\Services\WhatsAppService::class)->send(
                 $pilgrim->phone ?? '',
                 "Kode OTP Portal Jamaah Anda: {$otp}. Berlaku 5 menit. Jangan bagikan ke siapapun."
             );
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('OTP WA failed: ' . $e->getMessage());
         }
+
         // Dev/local: tampilkan di log agar bisa testing tanpa WA gateway
         if (app()->environment(['local', 'testing'])) {
             \Illuminate\Support\Facades\Log::info("Portal OTP for pilgrim {$pilgrim->id}: {$otp}");
+        } elseif (! $sent) {
+            $request->session()->forget(['portal_otp_pilgrim_id', 'portal_otp_hash', 'portal_otp_expires', 'portal_otp_attempts']);
+            return back()->withErrors([
+                'registration_number' => 'Gagal mengirim kode OTP. Silakan coba lagi atau hubungi admin.',
+            ])->withInput();
         }
 
         return redirect()->route('portal.otp');

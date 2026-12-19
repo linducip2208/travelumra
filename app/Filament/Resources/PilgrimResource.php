@@ -33,7 +33,17 @@ class PilgrimResource extends Resource
 
     public static function canAccess(): bool
     {
-        return true;
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance', 'branch_manager'], true);
+    }
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->where('branch_id', $user->branch_id);
+        }
+        return $query;
     }
 
     public static function form(Schema $schema): Schema

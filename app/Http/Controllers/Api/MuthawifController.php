@@ -77,30 +77,32 @@ class MuthawifController extends Controller
             return response()->json(['success' => false, 'message' => 'Cluster tidak ditemukan.'], 404);
         }
 
-        // Pastikan pilgrim bagian dari cluster (via pivot cluster_pilgrim -> bookings)
-        $bookingId = \Illuminate\Support\Facades\DB::table('cluster_pilgrim')
-            ->join('bookings', 'bookings.id', '=', 'cluster_pilgrim.booking_id')
-            ->where('cluster_pilgrim.cluster_id', $cluster->id)
-            ->where('bookings.pilgrim_id', $validated['pilgrim_id'])
-            ->value('cluster_pilgrim.booking_id');
-        $booking = $bookingId ? \App\Models\Booking::find($bookingId) : null;
-        if (! $booking) {
-            // Fallback: booking paket sama dengan cluster
-            $booking = \App\Models\Booking::where('pilgrim_id', $validated['pilgrim_id'])
-                ->where('package_id', $cluster->package_id)
-                ->first();
-        }
+        $booking = $this->resolveBookingForPilgrim($cluster, (int) $validated['pilgrim_id']);
         if (! $booking) {
             return response()->json(['success' => false, 'message' => 'Jemaah bukan bagian cluster ini.'], 422);
         }
 
-        $checkIn = \App\Models\CheckIn::create([
-            'booking_id' => $booking->id,
-            'cluster_id' => $cluster->id,
-            'checked_in_at' => $validated['date'],
-            'checked_in_by' => $user->id,
-            'notes' => "Status: {$validated['status']}" . ($validated['notes'] ? " | {$validated['notes']}" : ''),
-        ]);
+        $notes = "Status: {$validated['status']}" . ($validated['notes'] ? " | {$validated['notes']}" : '');
+        $checkIn = \App\Models\CheckIn::where('booking_id', $booking->id)
+            ->where('cluster_id', $cluster->id)
+            ->whereDate('checked_in_at', $validated['date'])
+            ->first();
+
+        if ($checkIn) {
+            $checkIn->update([
+                'checked_in_at' => $validated['date'],
+                'checked_in_by' => $user->id,
+                'notes' => $notes,
+            ]);
+        } else {
+            $checkIn = \App\Models\CheckIn::create([
+                'booking_id' => $booking->id,
+                'cluster_id' => $cluster->id,
+                'checked_in_at' => $validated['date'],
+                'checked_in_by' => $user->id,
+                'notes' => $notes,
+            ]);
+        }
 
         return response()->json([
             'success' => true,
@@ -177,6 +179,10 @@ class MuthawifController extends Controller
             return response()->json(['success' => false, 'message' => 'Cluster tidak ditemukan.'], 404);
         }
 
+        if (! $this->resolveBookingForPilgrim($cluster, (int) $validated['pilgrim_id'])) {
+            return response()->json(['success' => false, 'message' => 'Jemaah bukan bagian cluster ini.'], 422);
+        }
+
         $report = \App\Models\Broadcast::create([
             'cluster_id' => $cluster->id,
             'sender_id' => $user->id,
@@ -191,5 +197,23 @@ class MuthawifController extends Controller
             'message' => 'Laporan darurat telah dikirim. Tim akan segera merespon.',
             'data' => $report,
         ], 201);
+    }
+
+    private function resolveBookingForPilgrim(Cluster $cluster, int $pilgrimId): ?\App\Models\Booking
+    {
+        $bookingId = \Illuminate\Support\Facades\DB::table('cluster_pilgrim')
+            ->join('bookings', 'bookings.id', '=', 'cluster_pilgrim.booking_id')
+            ->where('cluster_pilgrim.cluster_id', $cluster->id)
+            ->where('bookings.pilgrim_id', $pilgrimId)
+            ->value('cluster_pilgrim.booking_id');
+
+        if ($bookingId) {
+            return \App\Models\Booking::find($bookingId);
+        }
+
+        // Fallback: booking paket sama dengan cluster
+        return \App\Models\Booking::where('pilgrim_id', $pilgrimId)
+            ->where('package_id', $cluster->package_id)
+            ->first();
     }
 }

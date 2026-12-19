@@ -17,6 +17,8 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\Faq;
 use App\Models\Page;
+use App\Models\PaymentProvider;
+use App\Models\ExpenseCategory;
 use App\Models\Slider;
 use App\Models\Testimonial;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -45,6 +47,8 @@ class DatabaseSeeder extends Seeder
         $this->seedLeads($packages, $users);
         $this->seedLoyaltyPoints($bookings, $pilgrims);
         $this->seedSettings();
+        $this->seedPaymentProviders();
+        $this->seedExpenseCategories();
         $this->seedCms();
 
         $this->command->info('Seeding complete!');
@@ -1362,6 +1366,37 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->command->info('Settings:    ' . count($settings));
+    }
+
+    private function seedPaymentProviders(): void
+    {
+        if (! PaymentProvider::where('code', 'simulator')->exists()) {
+            PaymentProvider::create([
+                'name' => 'Simulator (Testing)',
+                'code' => 'simulator',
+                'api_format' => 'simulator',
+                'base_url' => null,
+                'is_active' => true,
+                'is_default' => true,
+                'sort_order' => 1,
+            ]);
+        }
+    }
+
+    private function seedExpenseCategories(): void
+    {
+        $categories = [
+            ['name' => 'Transportasi', 'slug' => 'transportasi', 'sort_order' => 1],
+            ['name' => 'Perlengkapan', 'slug' => 'perlengkapan', 'sort_order' => 2],
+            ['name' => 'Konsumsi', 'slug' => 'konsumsi', 'sort_order' => 3],
+            ['name' => 'Marketing', 'slug' => 'marketing', 'sort_order' => 4],
+            ['name' => 'Operasional', 'slug' => 'operasional', 'sort_order' => 5],
+            ['name' => 'Lainnya', 'slug' => 'lainnya', 'sort_order' => 6],
+        ];
+
+        foreach ($categories as $cat) {
+            ExpenseCategory::firstOrCreate(['slug' => $cat['slug']], $cat);
+        }
     }
 
     private function seedCms(): void

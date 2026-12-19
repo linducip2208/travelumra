@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $pilgrim = Pilgrim::findOrFail($pilgrimId);
 
         $activeBookingsCount = Booking::where('pilgrim_id', $pilgrimId)
-            ->whereNotIn('status', ['cancelled', 'completed'])
+            ->whereNotIn('status', ['cancelled', 'returned', 'refunded'])
             ->count();
 
         $invoicesCount = Invoice::where('pilgrim_id', $pilgrimId)->count();

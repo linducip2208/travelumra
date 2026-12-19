@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 
 class PaymentProvider extends Model
@@ -32,25 +33,45 @@ class PaymentProvider extends Model
         return $query->where('is_default', true);
     }
 
+    protected function decryptSecret(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return decrypt($value);
+        } catch (DecryptException) {
+            // Data lama/plaintext (mis. hasil import manual): tetap bisa dipakai.
+            return $value;
+        }
+    }
+
     public function getDecryptedApiKey(): ?string
     {
-        return $this->api_key_encrypted ? decrypt($this->api_key_encrypted) : null;
+        return $this->decryptSecret($this->api_key_encrypted);
     }
 
     public function getDecryptedServerKey(): ?string
     {
-        return $this->server_key_encrypted ? decrypt($this->server_key_encrypted) : null;
+        return $this->decryptSecret($this->server_key_encrypted);
     }
 
     public function getDecryptedClientKey(): ?string
     {
-        return $this->client_key_encrypted ? decrypt($this->client_key_encrypted) : null;
+        return $this->decryptSecret($this->client_key_encrypted);
     }
 
     public function getDecryptedPrivateKey(): ?string
     {
         $config = $this->extra_config ?? [];
-        return isset($config['private_key']) ? decrypt($config['private_key']) : null;
+        return $this->decryptSecret($config['private_key'] ?? null);
+    }
+
+    public function getDecryptedCallbackToken(): ?string
+    {
+        $config = $this->extra_config ?? [];
+        return $this->decryptSecret($config['callback_token'] ?? null);
     }
 
     public function getDecryptedMerchantCode(): ?string

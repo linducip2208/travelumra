@@ -15,6 +15,7 @@ Route::get('/payment/{invoice}/finish', [\App\Http\Controllers\BookingController
 Route::get('/payment/{invoice}/simulator', [\App\Http\Controllers\BookingController::class, 'simulator'])->name('payment.simulator')->middleware('throttle:30,1');
 Route::post('/payment/{invoice}/simulator-confirm', [\App\Http\Controllers\BookingController::class, 'simulatorConfirm'])->name('payment.simulator.confirm')->middleware('throttle:10,1');
 Route::post('/payment/{invoice}/callback', [\App\Http\Controllers\BookingController::class, 'callback'])->name('payment.callback')->middleware('throttle:60,1');
+Route::post('/payment/callback', [\App\Http\Controllers\BookingController::class, 'callback'])->name('payment.callback.global')->middleware('throttle:60,1');
 Route::get('/tentang-kami', [MarketingController::class, 'about'])->name('about');
 Route::get('/kontak', [MarketingController::class, 'contact'])->name('contact');
 Route::post('/kontak', [MarketingController::class, 'contactSubmit'])->name('contact.submit');
@@ -37,15 +38,17 @@ Route::middleware(['web', 'auth'])->group(function () {
 Route::prefix('s')->group(function () {
     Route::get('/paket-umrah-{bulan}-{tahun}', [ProgrammaticSeoController::class, 'packageByMonth']);
     Route::get('/best-umrah-packages-{tahun}', [ProgrammaticSeoController::class, 'bestPackages']);
-    Route::get('/umrah-{kategori}', [ProgrammaticSeoController::class, 'packageByCategory']);
-    Route::get('/umrah-dari-{kota}', [ProgrammaticSeoController::class, 'packageByCity']);
     Route::get('/compare/{slugA}-vs-{slugB}', [ProgrammaticSeoController::class, 'compare']);
     Route::get('/alternatives-to-{slug}', [ProgrammaticSeoController::class, 'alternatives']);
     Route::get('/travel-umrah-murah', [ProgrammaticSeoController::class, 'budgetUmrah']);
     Route::get('/haji-plus-{tahun}', [ProgrammaticSeoController::class, 'hajiPlusYear']);
+    Route::get('/umrah-dari-{kota}', [ProgrammaticSeoController::class, 'packageByCity']);
+    Route::get('/umrah-{kategori}', [ProgrammaticSeoController::class, 'packageByCategory'])
+        ->where('kategori', 'reguler|vip|eksklusif|ekonomi|standard|vvip');
     Route::get('/umrah-{maskapai}', [ProgrammaticSeoController::class, 'byAirline'])->where('maskapai', '.*');
 });
 
+Route::get('/sitemap.xml', [ProgrammaticSeoController::class, 'sitemap']);
 Route::get('/sitemap/sitemap.xml', [ProgrammaticSeoController::class, 'sitemap']);
 Route::get('/robots.txt', [ProgrammaticSeoController::class, 'robots']);
 
@@ -62,7 +65,7 @@ Route::prefix('portal')->group(function () {
         Route::get('/bookings/{booking}', [\App\Http\Controllers\Portal\BookingController::class, 'show'])->name('portal.bookings.show');
         Route::get('/invoices', [\App\Http\Controllers\Portal\InvoiceController::class, 'index'])->name('portal.invoices');
         Route::get('/invoices/{invoice}', [\App\Http\Controllers\Portal\InvoiceController::class, 'show'])->name('portal.invoices.show');
-        Route::post('/invoices/{invoice}/upload-payment', [\App\Http\Controllers\Portal\InvoiceController::class, 'uploadPayment'])->name('portal.invoices.upload-payment');
+        Route::post('/invoices/{invoice}/upload-payment', [\App\Http\Controllers\Portal\InvoiceController::class, 'uploadPayment'])->name('portal.invoices.upload-payment')->middleware('throttle:10,1');
         Route::get('/files/payments/{payment}', [\App\Http\Controllers\SecureFileController::class, 'portalPayment'])->name('portal.files.payment');
     });
 });

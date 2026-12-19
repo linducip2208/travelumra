@@ -25,7 +25,7 @@ return new class extends Migration
             $table->string('birth_place')->nullable();
             $table->date('birth_date')->nullable();
             $table->enum('gender', ['male', 'female'])->nullable();
-            $table->enum('marital_status', ['single', 'married', 'widowed'])->nullable();
+            $table->enum('marital_status', ['single', 'married', 'widowed', 'divorced'])->nullable();
             $table->string('blood_type', 3)->nullable();
             $table->string('phone')->nullable();
             $table->string('email')->nullable();

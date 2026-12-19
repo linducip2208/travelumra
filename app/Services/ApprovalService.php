@@ -4,33 +4,47 @@ namespace App\Services;
 
 use App\Models\ApprovalThreshold;
 use App\Models\Booking;
+use App\Models\Payment;
 
 class ApprovalService
 {
-    public function needsApproval(Booking $booking): bool
+    protected function findThreshold(string $entityType, float $amount): ?ApprovalThreshold
     {
-        $threshold = ApprovalThreshold::where('entity_type', 'booking')
+        return ApprovalThreshold::where('entity_type', $entityType)
             ->where('is_active', true)
-            ->where('min_amount', '<=', $booking->total_price)
-            ->where(function ($q) use ($booking) {
-                $q->whereNull('max_amount')->orWhere('max_amount', '>=', $booking->total_price);
+            ->where('min_amount', '<=', $amount)
+            ->where(function ($q) use ($amount) {
+                $q->whereNull('max_amount')->orWhere('max_amount', '>=', $amount);
             })
             ->first();
+    }
 
-        return $threshold !== null;
+    public function needsApproval(Booking $booking): bool
+    {
+        return $this->findThreshold('booking', (float) $booking->total_price) !== null;
     }
 
     public function getApproverRole(Booking $booking): ?string
     {
-        $threshold = ApprovalThreshold::where('entity_type', 'booking')
-            ->where('is_active', true)
-            ->where('min_amount', '<=', $booking->total_price)
-            ->where(function ($q) use ($booking) {
-                $q->whereNull('max_amount')->orWhere('max_amount', '>=', $booking->total_price);
-            })
-            ->first();
+        return $this->findThreshold('booking', (float) $booking->total_price)?->approver_role;
+    }
 
-        return $threshold?->approver_role;
+    public function paymentApproverRole(Payment $payment): ?string
+    {
+        return $this->findThreshold('payment', (float) $payment->amount)?->approver_role;
+    }
+
+    public function canConfirmPayment(Payment $payment, $user): bool
+    {
+        if (! $user) {
+            return false;
+        }
+        if ($user->role === 'super_admin') {
+            return true;
+        }
+        $requiredRole = $this->paymentApproverRole($payment);
+
+        return $requiredRole === null || $requiredRole === $user->role;
     }
 
     public function autoFlagForApproval(Booking $booking): void

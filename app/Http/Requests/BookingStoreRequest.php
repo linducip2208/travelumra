@@ -32,6 +32,7 @@ class BookingStoreRequest extends FormRequest
             'payment_method' => 'required|in:gateway,transfer,office',
             'payment_provider_id' => 'required_if:payment_method,gateway|exists:payment_providers,id',
             'payment_channel' => 'required_if:payment_method,gateway|string|max:30',
+            'promo_code' => 'nullable|string|max:50',
         ];
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Payment;
+use Filament\Forms;
 use Filament\Tables;
 use Filament\Actions;
 use Filament\Tables\Table;
@@ -12,6 +13,11 @@ class PendingPaymentsWidget extends BaseWidget
 {
     public function getHeading(): string|null { return 'Pembayaran Menunggu Konfirmasi'; }
     protected static ?int $sort = 5;
+
+    public static function canView(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance'], true);
+    }
 
     public function table(Table $table): Table
     {
@@ -46,6 +52,7 @@ class PendingPaymentsWidget extends BaseWidget
                     ->label('Konfirmasi')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
+                    ->visible(fn (Payment $record) => app(\App\Services\ApprovalService::class)->canConfirmPayment($record, auth()->user()))
                     ->action(fn (Payment $record) => $record->update([
                         'status' => 'confirmed',
                         'confirmed_by' => auth()->id(),
@@ -56,7 +63,14 @@ class PendingPaymentsWidget extends BaseWidget
                     ->label('Tolak')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->action(fn (Payment $record) => $record->update(['status' => 'rejected']))
+                    ->form([
+                        Forms\Components\Textarea::make('rejection_reason')->label('Alasan Penolakan')->required(),
+                    ])
+                    ->action(fn (Payment $record, array $data) => $record->update([
+                        'status' => 'rejected',
+                        'rejection_reason' => $data['rejection_reason'] ?? null,
+                        'confirmed_by' => auth()->id(),
+                    ]))
                     ->requiresConfirmation(),
             ]);
     }

@@ -27,6 +27,11 @@ class LaporanOperasional extends Page implements HasForms
 
     public ?array $data = [];
 
+    public static function canAccess(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'branch_manager'], true);
+    }
+
     public function mount(): void
     {
         $this->form->fill([

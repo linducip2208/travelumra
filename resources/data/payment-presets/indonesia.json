@@ -1,0 +1,145 @@
+[
+    {
+        "name":  "Midtrans",
+        "code":  "midtrans",
+        "api_format":  "redirect_snap",
+        "base_url":  "https://app.midtrans.com/snap/v1",
+        "sandbox_url":  "https://app.sandbox.midtrans.com/snap/v1",
+        "icon":  "midtrans",
+        "features":  "GoPay, ShopeePay, QRIS, VA BCA/Mandiri/BNI/BRI, CC, Alfamart, Indomaret, Akulaku, Kredivo",
+        "docs_url":  "https://docs.midtrans.com",
+        "supported":  true
+    },
+    {
+        "name":  "Xendit",
+        "code":  "xendit",
+        "api_format":  "redirect_xendit",
+        "base_url":  "https://api.xendit.co",
+        "sandbox_url":  "https://api.xendit.co",
+        "icon":  "xendit",
+        "features":  "VA BCA/Mandiri/BNI/BRI/BSI, QRIS, GoPay, ShopeePay, OVO, Dana, LinkAja, CC, Alfamart",
+        "docs_url":  "https://docs.xendit.co",
+        "supported":  true
+    },
+    {
+        "name":  "Tripay",
+        "code":  "tripay",
+        "api_format":  "redirect_tripay",
+        "base_url":  "https://tripay.co.id/api",
+        "sandbox_url":  "https://tripay.co.id/api-sandbox",
+        "icon":  "tripay",
+        "features":  "VA BCA/Mandiri/BNI/BRI, QRIS, GoPay, ShopeePay, OVO, Dana, LinkAja, Alfamart, Indomaret",
+        "docs_url":  "https://tripay.co.id/developer",
+        "supported":  true
+    },
+    {
+        "name":  "Doku",
+        "code":  "doku",
+        "api_format":  "redirect",
+        "base_url":  "https://api.doku.com",
+        "sandbox_url":  "https://api-sandbox.doku.com",
+        "icon":  "doku",
+        "features":  "VA BCA/Mandiri/BNI, QRIS, GoPay, CC, Alfamart, Kredivo, Akulaku",
+        "docs_url":  "https://doku.com/docs",
+        "supported":  false
+    },
+    {
+        "name":  "OY! Indonesia",
+        "code":  "oyindonesia",
+        "api_format":  "redirect",
+        "base_url":  "https://api.oyindonesia.com",
+        "sandbox_url":  "https://api-stg.oyindonesia.com",
+        "icon":  "oy",
+        "features":  "VA BCA/Mandiri/BNI/BRI, QRIS, GoPay, ShopeePay, OVO, Dana, LinkAja, Disburse",
+        "docs_url":  "https://docs.oyindonesia.com",
+        "supported":  false
+    },
+    {
+        "name":  "iPaymu",
+        "code":  "ipaymu",
+        "api_format":  "direct_api",
+        "base_url":  "https://my.ipaymu.com/api",
+        "sandbox_url":  "https://sandbox.ipaymu.com/api",
+        "icon":  "ipaymu",
+        "features":  "VA BCA/Mandiri/BNI, QRIS, GoPay, ShopeePay, OVO, Dana, LinkAja, Alfamart, COD",
+        "docs_url":  "https://ipaymu.com/dokumentasi-api",
+        "supported":  false
+    },
+    {
+        "name":  "Faspay",
+        "code":  "faspay",
+        "api_format":  "redirect",
+        "base_url":  "https://fpg.faspay.co.id",
+        "sandbox_url":  "https://fpgdev.faspay.co.id",
+        "icon":  "faspay",
+        "features":  "VA BCA/Mandiri/BNI/BRI, QRIS, GoPay, ShopeePay, CC, Dana, LinkAja, Kredivo",
+        "docs_url":  "https://faspay.co.id/docs",
+        "supported":  false
+    },
+    {
+        "name":  "Nicepay",
+        "code":  "nicepay",
+        "api_format":  "direct_api",
+        "base_url":  "https://api.nicepay.co.id",
+        "sandbox_url":  "https://sandbox.nicepay.co.id",
+        "icon":  "nicepay",
+        "features":  "VA BCA/Mandiri/BNI/BRI, QRIS, GoPay, CC, Alfamart, Dana, LinkAja",
+        "docs_url":  "https://docs.nicepay.co.id",
+        "supported":  false
+    },
+    {
+        "name":  "DOKU Wallet",
+        "code":  "dokuwallet",
+        "api_format":  "ewallet",
+        "base_url":  "https://api.doku.com",
+        "sandbox_url":  "https://api-sandbox.doku.com",
+        "icon":  "doku2",
+        "features":  "eWallet aggregator: GoPay, ShopeePay, OVO, Dana, LinkAja via single API",
+        "docs_url":  "https://doku.com/docs",
+        "supported":  false
+    },
+    {
+        "name":  "Artajasa",
+        "code":  "artajasa",
+        "api_format":  "redirect",
+        "base_url":  "https://api.artajasa.co.id",
+        "sandbox_url":  "https://sandbox.artajasa.co.id",
+        "icon":  "artajasa",
+        "features":  "Bank switching (ATM Bersama, Prima, ALTO), VA, QRIS",
+        "docs_url":  "https://artajasa.co.id/docs",
+        "supported":  false
+    },
+    {
+        "name":  "Finnet",
+        "code":  "finnet",
+        "api_format":  "redirect",
+        "base_url":  "https://api.finnet.co.id",
+        "sandbox_url":  "https://sandbox.finnet.co.id",
+        "icon":  "finnet",
+        "features":  "Telkom group: VA, QRIS, payment gateway, switching, aggregator",
+        "docs_url":  "https://finnet.co.id/docs",
+        "supported":  false
+    },
+    {
+        "name":  "QRIS (Langsung)",
+        "code":  "qris",
+        "api_format":  "qr",
+        "base_url":  "https://qris.id/api",
+        "sandbox_url":  "https://sandbox.qris.id/api",
+        "icon":  "qris",
+        "features":  "QRIS static/dynamic: generate QR code, callback payment notification",
+        "docs_url":  "https://qris.id/docs",
+        "supported":  false
+    },
+    {
+        "name":  "Tabungan LinkAja",
+        "code":  "linkaja",
+        "api_format":  "ewallet",
+        "base_url":  "https://api.linkaja.id",
+        "sandbox_url":  "https://api-sandbox.linkaja.id",
+        "icon":  "linkaja",
+        "features":  "LinkAja direct API: payment, topup, transfer, QR scan",
+        "docs_url":  "https://linkaja.id/docs",
+        "supported":  false
+    }
+]

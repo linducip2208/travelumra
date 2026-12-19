@@ -10,6 +10,11 @@ class BookingStatusChart extends ChartWidget
     public function getHeading(): string|null { return 'Status Booking'; }
     protected static ?int $sort = 3;
 
+    public static function canView(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance', 'branch_manager'], true);
+    }
+
     protected function getType(): string
     {
         return 'doughnut';

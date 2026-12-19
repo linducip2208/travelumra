@@ -190,7 +190,7 @@
     <div class="text-center mb-10">
         <span class="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-xs font-bold uppercase tracking-wider">Akses</span>
         <h2 class="mt-3 text-3xl font-extrabold text-slate-900">Akun Demo Admin</h2>
-        <p class="mt-3 text-slate-500 max-w-2xl mx-auto">Gunakan akun berikut untuk login ke panel admin. Setiap role memiliki <strong>dashboard widget</strong> dan <strong>hak akses</strong> yang berbeda.</p>
+        <p class="mt-3 text-slate-500 max-w-2xl mx-auto">Role staf internal (Super Admin, Admin, Finance, Branch Manager) login ke panel admin; muthawif menggunakan API mobile (Sanctum). Password akun demo tidak ditampilkan di halaman publik — lihat dokumentasi internal/README.</p>
     </div>
     <div class="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
@@ -199,7 +199,6 @@
                     <tr class="bg-slate-50 border-b border-slate-200">
                         <th class="text-left px-6 py-4 font-bold text-slate-500 uppercase tracking-wider text-[11px]">Role</th>
                         <th class="text-left px-6 py-4 font-bold text-slate-500 uppercase tracking-wider text-[11px]">Email</th>
-                        <th class="text-left px-6 py-4 font-bold text-slate-500 uppercase tracking-wider text-[11px]">Password</th>
                         <th class="text-left px-6 py-4 font-bold text-slate-500 uppercase tracking-wider text-[11px]">Cakupan Akses</th>
                     </tr>
                 </thead>
@@ -208,7 +207,6 @@
                     <tr class="hover:bg-slate-50/50 transition">
                         <td class="px-6 py-4"><span class="px-3 py-1.5 bg-{{ $acc['color'] }}-100 text-{{ $acc['color'] }}-700 rounded-lg text-[11px] font-bold uppercase tracking-wider">{{ $acc['role'] }}</span></td>
                         <td class="px-6 py-4 font-mono text-xs font-semibold text-slate-700">{{ $acc['email'] }}</td>
-                        <td class="px-6 py-4 font-mono text-xs font-semibold text-slate-500">{{ $acc['password'] }}</td>
                         <td class="px-6 py-4 text-xs text-slate-500">{{ $acc['scope'] }}</td>
                     </tr>
                     @endforeach

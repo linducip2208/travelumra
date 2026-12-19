@@ -31,6 +31,21 @@ class PilgrimDocumentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Dokumen Jamaah';
 
+    public static function canAccess(): bool
+    {
+        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'finance', 'branch_manager'], true);
+    }
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+        if ($user?->role === 'branch_manager') {
+            $query->whereHas('pilgrim', fn ($q) => $q->where('branch_id', $user->branch_id));
+        }
+        return $query;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema
@@ -116,7 +131,11 @@ class PilgrimDocumentResource extends Resource
                     ->label('Verifikasi')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
-                    ->action(fn (PilgrimDocument $record) => $record->update(['status' => 'verified']))
+                    ->action(fn (PilgrimDocument $record) => $record->update([
+                        'status' => 'verified',
+                        'verified_by' => auth()->id(),
+                        'verified_at' => now(),
+                    ]))
                     ->requiresConfirmation()
                     ->visible(fn (PilgrimDocument $record) => $record->status === 'pending'),
                 Actions\Action::make('reject')
@@ -132,6 +151,8 @@ class PilgrimDocumentResource extends Resource
                         $record->update([
                             'status' => 'rejected',
                             'verification_notes' => $data['verification_notes'],
+                            'verified_by' => auth()->id(),
+                            'verified_at' => now(),
                         ]);
                     })
                     ->requiresConfirmation()

@@ -13,6 +13,14 @@ use Illuminate\Support\Facades\Log;
 
 class PaymentGatewayService
 {
+    public const SUPPORTED_FORMATS = [
+        'simulator',
+        'redirect_snap',
+        'redirect_tripay',
+        'redirect_xendit',
+        'redirect_va',
+    ];
+
     protected ?PaymentProvider $provider = null;
 
     public function __construct()
@@ -34,7 +42,34 @@ class PaymentGatewayService
 
     public function getAvailableProviders(): array
     {
-        return PaymentProvider::active()->orderBy('sort_order')->get()->all();
+        return PaymentProvider::active()
+            ->orderBy('sort_order')
+            ->get()
+            ->filter(fn (PaymentProvider $p) => in_array($p->api_format, self::SUPPORTED_FORMATS, true))
+            ->values()
+            ->all();
+    }
+
+    public function resolveProviderFromPayment(?Payment $payment): ?PaymentProvider
+    {
+        if ($payment && preg_match('/Provider:\s*([a-z0-9\-_]+)/i', (string) $payment->notes, $m)) {
+            $found = PaymentProvider::where('code', $m[1])->first();
+            if ($found) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
+    public function resolveProviderForInvoice(Invoice $invoice): ?PaymentProvider
+    {
+        $payment = $invoice->payments()
+            ->where('status', 'pending')
+            ->latest()
+            ->first() ?? $invoice->payments()->latest()->first();
+
+        return $this->resolveProviderFromPayment($payment) ?? $this->provider;
     }
 
     public function createTransaction(Invoice $invoice, array $customerData = []): array
@@ -44,18 +79,21 @@ class PaymentGatewayService
         }
 
         return match ($this->provider->api_format) {
-            'redirect_snap' => $this->createSnapRedirect($invoice, $customerData),
-            'redirect_va' => $this->createVaRedirect($invoice, $customerData),
+            'redirect_snap', 'redirect_va' => $this->createSnapRedirect($invoice, $customerData),
             'redirect_tripay' => $this->createTripayRedirect($invoice, $customerData),
+            'redirect_xendit' => $this->createXenditRedirect($invoice, $customerData),
             'simulator' => $this->createSimulatorRedirect($invoice, $customerData),
-            default => throw new \RuntimeException("Unsupported API format: {$this->provider->api_format}"),
+            default => [
+                'error' => true,
+                'message' => "Format API '{$this->provider->api_format}' belum didukung. Pilih Midtrans, Tripay, Xendit, atau Simulator.",
+            ],
         };
     }
 
     protected function createSnapRedirect(Invoice $invoice, array $customerData): array
     {
         $serverKey = $this->provider->getDecryptedServerKey();
-        $baseUrl = $this->provider->base_url ?: 'https://app.midtrans.com';
+        $baseUrl = $this->midtransSnapBase();
 
         $booking = $invoice->booking;
         $pilgrim = $invoice->pilgrim;
@@ -91,9 +129,14 @@ class PaymentGatewayService
             ],
         ];
 
-        $response = Http::withBasicAuth($serverKey, '')
-            ->withHeaders(['Content-Type' => 'application/json'])
-            ->post("{$baseUrl}/snap/v1/transactions", $payload);
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->withHeaders(['Content-Type' => 'application/json'])
+                ->post("{$baseUrl}/snap/v1/transactions", $payload);
+        } catch (\Throwable $e) {
+            Log::error('Payment gateway connection error', ['provider' => $this->provider->code, 'error' => $e->getMessage()]);
+            return ['error' => true, 'message' => 'Tidak bisa menghubungi payment gateway.'];
+        }
 
         if (! $response->successful()) {
             Log::error('Payment gateway error', [
@@ -105,9 +148,8 @@ class PaymentGatewayService
 
         $data = $response->json();
 
-        // Save payment record (atomic with quota-safe number)
-        $payment = DB::transaction(function () use ($invoice, $booking, $grossAmount) {
-            return Payment::create([
+        DB::transaction(function () use ($invoice, $booking, $grossAmount, $orderId) {
+            Payment::create([
                 'payment_number' => Payment::generatePaymentNumberSafe(),
                 'invoice_id' => $invoice->id,
                 'booking_id' => $booking->id,
@@ -115,7 +157,7 @@ class PaymentGatewayService
                 'payment_method' => 'gateway',
                 'payment_date' => now()->format('Y-m-d'),
                 'status' => 'pending',
-                'notes' => "Gateway: {$this->provider->name} | Order ID: {$orderId}",
+                'notes' => $this->paymentNote("Order ID: {$orderId}"),
             ]);
         });
 
@@ -127,17 +169,16 @@ class PaymentGatewayService
         ];
     }
 
-    protected function createVaRedirect(Invoice $invoice, array $customerData): array
-    {
-        return $this->createSnapRedirect($invoice, $customerData);
-    }
-
     protected function createTripayRedirect(Invoice $invoice, array $customerData): array
     {
-        $apiKey = $this->provider->getDecryptedApiKey();
+        $apiKey = $this->provider->getDecryptedApiKey() ?: $this->provider->getDecryptedServerKey();
         $privateKey = $this->provider->getDecryptedPrivateKey();
         $merchantCode = $this->provider->getDecryptedMerchantCode();
         $baseUrl = $this->provider->base_url ?: 'https://tripay.co.id/api-sandbox';
+
+        if (! $apiKey || ! $privateKey || ! $merchantCode) {
+            return ['error' => true, 'message' => 'Kredensial Tripay belum lengkap (API Key, Private Key, Merchant Code).'];
+        }
 
         $booking = $invoice->booking;
         $pilgrim = $invoice->pilgrim;
@@ -160,18 +201,21 @@ class PaymentGatewayService
             'return_url' => route('payment.finish', $invoice->id),
         ];
 
-        // Tripay requires a method + signature
         $payload['method'] = !empty($customerData['payment_channel'])
             ? $customerData['payment_channel']
             : 'BRIVA';
 
-        $signature = hash_hmac('sha256', $merchantCode . $merchantRef . $amount, $privateKey);
-        $payload['signature'] = $signature;
+        $payload['signature'] = hash_hmac('sha256', $merchantCode . $merchantRef . $amount, $privateKey);
 
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $apiKey,
-            'Content-Type' => 'application/json',
-        ])->post(rtrim($baseUrl, '/') . '/transaction/create', $payload);
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Content-Type' => 'application/json',
+            ])->post(rtrim($baseUrl, '/') . '/transaction/create', $payload);
+        } catch (\Throwable $e) {
+            Log::error('Tripay connection error', ['error' => $e->getMessage()]);
+            return ['error' => true, 'message' => 'Tidak bisa menghubungi Tripay.'];
+        }
 
         if (!$response->successful()) {
             Log::error('Tripay payment error', [
@@ -187,8 +231,8 @@ class PaymentGatewayService
             return ['error' => true, 'message' => $data['message'] ?? 'Tripay transaction failed'];
         }
 
-        $payment = DB::transaction(function () use ($invoice, $booking, $amount, $merchantRef) {
-            return Payment::create([
+        DB::transaction(function () use ($invoice, $booking, $amount, $merchantRef) {
+            Payment::create([
                 'payment_number' => Payment::generatePaymentNumberSafe(),
                 'invoice_id' => $invoice->id,
                 'booking_id' => $booking->id,
@@ -196,7 +240,7 @@ class PaymentGatewayService
                 'payment_method' => 'gateway',
                 'payment_date' => now()->format('Y-m-d'),
                 'status' => 'pending',
-                'notes' => "Gateway: {$this->provider->name} | Ref: {$merchantRef}",
+                'notes' => $this->paymentNote("Ref: {$merchantRef}"),
             ]);
         });
 
@@ -208,9 +252,81 @@ class PaymentGatewayService
         ];
     }
 
+    protected function createXenditRedirect(Invoice $invoice, array $customerData): array
+    {
+        $apiKey = $this->provider->getDecryptedApiKey() ?: $this->provider->getDecryptedServerKey();
+        $baseUrl = rtrim($this->provider->base_url ?: 'https://api.xendit.co', '/');
+
+        if (! $apiKey) {
+            return ['error' => true, 'message' => 'API Key Xendit belum diisi.'];
+        }
+
+        $booking = $invoice->booking;
+        $pilgrim = $invoice->pilgrim;
+        $package = $booking->package;
+        $externalId = $invoice->invoice_number . '-' . time();
+        $amount = (int) $invoice->remaining_amount;
+
+        $payload = [
+            'external_id' => $externalId,
+            'amount' => $amount,
+            'description' => $package->name . ' - ' . $booking->booking_number,
+            'payer_email' => $pilgrim->email ?? 'jemaah@travelumrah.com',
+            'customer' => [
+                'given_names' => $pilgrim->full_name,
+                'mobile_number' => $pilgrim->phone ?? '',
+                'addresses' => [[
+                    'city' => $pilgrim->city ?? 'Jakarta',
+                    'country' => 'Indonesia',
+                ]],
+            ],
+            'success_redirect_url' => route('payment.finish', $invoice->id),
+            'failure_redirect_url' => route('payment.finish', $invoice->id),
+            'invoice_duration' => 86400,
+        ];
+
+        try {
+            $response = Http::withBasicAuth($apiKey, '')
+                ->acceptJson()
+                ->post("{$baseUrl}/v2/invoices", $payload);
+        } catch (\Throwable $e) {
+            Log::error('Xendit connection error', ['error' => $e->getMessage()]);
+            return ['error' => true, 'message' => 'Tidak bisa menghubungi Xendit.'];
+        }
+
+        if (! $response->successful()) {
+            Log::error('Xendit payment error', [
+                'provider' => $this->provider->code,
+                'response' => $response->body(),
+            ]);
+            return ['error' => true, 'message' => 'Gagal membuat transaksi Xendit: ' . ($response->json('message') ?? 'Unknown error')];
+        }
+
+        $data = $response->json();
+
+        DB::transaction(function () use ($invoice, $booking, $amount, $externalId, $data) {
+            Payment::create([
+                'payment_number' => Payment::generatePaymentNumberSafe(),
+                'invoice_id' => $invoice->id,
+                'booking_id' => $booking->id,
+                'amount' => $amount,
+                'payment_method' => 'gateway',
+                'payment_date' => now()->format('Y-m-d'),
+                'status' => 'pending',
+                'notes' => $this->paymentNote("External ID: {$externalId}" . (!empty($data['id']) ? " | Xendit ID: {$data['id']}" : '')),
+            ]);
+        });
+
+        return [
+            'success' => true,
+            'redirect_url' => $data['invoice_url'] ?? null,
+            'reference' => $data['id'] ?? $externalId,
+            'order_id' => $externalId,
+        ];
+    }
+
     protected function createSimulatorRedirect(Invoice $invoice, array $customerData): array
     {
-        // Simulator hanya boleh di environment local/testing.
         if (! app()->environment(['local', 'testing'])) {
             Log::warning('Simulator payment blocked in non-local env', ['invoice_id' => $invoice->id]);
             return ['error' => true, 'message' => 'Metode simulator tidak tersedia di production.'];
@@ -228,7 +344,7 @@ class PaymentGatewayService
                 'payment_method' => 'simulator',
                 'payment_date' => now()->format('Y-m-d'),
                 'status' => 'pending',
-                'notes' => "Simulator | Ref: {$merchantRef}",
+                'notes' => $this->paymentNote("Ref: {$merchantRef}"),
             ]);
         });
 
@@ -240,12 +356,32 @@ class PaymentGatewayService
         ];
     }
 
+    protected function paymentNote(string $detail): string
+    {
+        return "Provider: {$this->provider->code} | Gateway: {$this->provider->name} | {$detail}";
+    }
+
+    protected function midtransSnapBase(): string
+    {
+        $base = rtrim($this->provider->base_url ?: 'https://app.midtrans.com', '/');
+        return preg_replace('#/snap/v1$#', '', $base) ?: 'https://app.midtrans.com';
+    }
+
+    protected function midtransApiBase(): string
+    {
+        $base = $this->midtransSnapBase();
+        $base = str_replace('app.sandbox.midtrans.com', 'api.sandbox.midtrans.com', $base);
+        $base = str_replace('app.midtrans.com', 'api.midtrans.com', $base);
+        return rtrim($base, '/');
+    }
+
     /**
      * Verifikasi callback Midtrans: signature_key = SHA512(order_id+status_code+gross_amount+serverKey).
      */
-    public function verifyMidtransSignature(array $data): bool
+    public function verifyMidtransSignature(array $data, ?PaymentProvider $provider = null): bool
     {
-        $serverKey = $this->provider?->getDecryptedServerKey();
+        $provider ??= $this->provider;
+        $serverKey = $provider?->getDecryptedServerKey();
         if (! $serverKey) {
             return false;
         }
@@ -264,21 +400,35 @@ class PaymentGatewayService
     /**
      * Verifikasi callback Tripay: X-Callback-Signature = HMAC SHA256(raw JSON, privateKey).
      */
-    public function verifyTripaySignature(Request $request): bool
+    public function verifyTripaySignature(Request $request, ?PaymentProvider $provider = null): bool
     {
-        $privateKey = $this->provider?->getDecryptedPrivateKey();
+        $provider ??= $this->provider;
+        $privateKey = $provider?->getDecryptedPrivateKey();
         if (! $privateKey) {
             return false;
         }
-        $signature = $request->header('X-Callback-Signature') ?? $request->header('X-Callback-Event') ?? '';
-        // Tripay mengirim signature via header X-Callback-Signature
-        $headerSig = $request->header('X-Callback-Signature', '');
+        $headerSig = (string) ($request->header('X-Callback-Signature') ?? '');
         if ($headerSig === '') {
             return false;
         }
         $expected = hash_hmac('sha256', $request->getContent(), $privateKey);
 
-        return hash_equals($expected, (string) $headerSig);
+        return hash_equals($expected, $headerSig);
+    }
+
+    /**
+     * Verifikasi callback Xendit: header x-callback-token harus sama dengan callback token.
+     */
+    public function verifyXenditSignature(Request $request, ?PaymentProvider $provider = null): bool
+    {
+        $provider ??= $this->provider;
+        $token = $provider?->getDecryptedCallbackToken();
+        $header = (string) ($request->header('x-callback-token') ?? '');
+        if (! $token || $header === '') {
+            return false;
+        }
+
+        return hash_equals($token, $header);
     }
 
     /**
@@ -290,15 +440,29 @@ class PaymentGatewayService
         if (! $this->provider) {
             return null;
         }
+
+        // Order reference harus milik invoice yang sedang diverifikasi.
+        if ($orderRef && ! str_starts_with($orderRef, $invoice->invoice_number . '-')) {
+            Log::warning('Payment verify order ref mismatch', [
+                'invoice' => $invoice->invoice_number,
+                'order_ref' => $orderRef,
+            ]);
+            return null;
+        }
+
         try {
             if ($this->provider->api_format === 'redirect_tripay') {
-                $apiKey = $this->provider->getDecryptedApiKey();
-                $ref = $orderRef ?? $invoice->payments()->latest()->first()?->notes;
-                // Ambil merchant_ref dari notes "Ref: XXX" bila tidak diberikan
-                if (! $orderRef && is_string($ref) && preg_match('/Ref:\s*(\S+)/', $ref, $m)) {
-                    $orderRef = $m[1];
+                $apiKey = $this->provider->getDecryptedApiKey() ?: $this->provider->getDecryptedServerKey();
+                if (! $orderRef) {
+                    $last = $invoice->payments()->latest()->first();
+                    if ($last && preg_match('/Ref:\s*(\S+)/', (string) $last->notes, $m)) {
+                        $orderRef = $m[1];
+                    }
                 }
                 if (! $orderRef) {
+                    return null;
+                }
+                if (! str_starts_with($orderRef, $invoice->invoice_number . '-')) {
                     return null;
                 }
                 $baseUrl = rtrim($this->provider->base_url ?: 'https://tripay.co.id/api-sandbox', '/');
@@ -316,12 +480,42 @@ class PaymentGatewayService
                 };
             }
 
+            if ($this->provider->api_format === 'redirect_xendit') {
+                $apiKey = $this->provider->getDecryptedApiKey() ?: $this->provider->getDecryptedServerKey();
+                if (! $orderRef) {
+                    $last = $invoice->payments()->latest()->first();
+                    if ($last && preg_match('/External ID:\s*(\S+)/', (string) $last->notes, $m)) {
+                        $orderRef = $m[1];
+                    }
+                }
+                if (! $orderRef) {
+                    return null;
+                }
+                if (! str_starts_with($orderRef, $invoice->invoice_number . '-')) {
+                    return null;
+                }
+                $baseUrl = rtrim($this->provider->base_url ?: 'https://api.xendit.co', '/');
+                $resp = Http::withBasicAuth($apiKey, '')
+                    ->acceptJson()
+                    ->get("{$baseUrl}/v2/invoices", ['external_id' => $orderRef]);
+                if (! $resp->successful()) {
+                    return null;
+                }
+                $items = $resp->json();
+                $status = is_array($items) && isset($items[0]['status'])
+                    ? strtoupper((string) $items[0]['status'])
+                    : strtoupper((string) $resp->json('status', ''));
+                return match ($status) {
+                    'PAID', 'SETTLED' => 'confirmed',
+                    'EXPIRED', 'FAILED' => 'failed',
+                    'PENDING' => 'pending',
+                    default => null,
+                };
+            }
+
             // Midtrans: GET /v2/{order_id}/status
             $serverKey = $this->provider->getDecryptedServerKey();
-            $baseUrl = $this->provider->base_url ?: 'https://api.midtrans.com';
-            // Normalisasi base snap -> api
-            $baseUrl = str_replace('app.midtrans.com/snap', 'api.midtrans.com', $baseUrl);
-            $baseUrl = str_replace('app.sandbox.midtrans.com/snap', 'api.sandbox.midtrans.com', $baseUrl);
+            $baseUrl = $this->midtransApiBase();
             if (! $orderRef) {
                 $last = $invoice->payments()->latest()->first();
                 if ($last && preg_match('/Order ID:\s*(\S+)/', (string) $last->notes, $m)) {
@@ -331,7 +525,8 @@ class PaymentGatewayService
             if (! $orderRef) {
                 return null;
             }
-            $resp = Http::withBasicAuth($serverKey, '')->get(rtrim($baseUrl, '/') . "/v2/{$orderRef}/status");
+            $resp = Http::withBasicAuth($serverKey, '')
+                ->get(rtrim($baseUrl, '/') . "/v2/{$orderRef}/status");
             if (! $resp->successful()) {
                 return null;
             }
@@ -357,132 +552,161 @@ class PaymentGatewayService
             if (! $fresh || $fresh->status === 'paid') {
                 return;
             }
-            $fresh->update([
-                'paid_amount' => $fresh->total_amount,
-                'remaining_amount' => 0,
-                'status' => 'paid',
-            ]);
-            $booking = $fresh->booking;
-            if ($booking && $booking->status !== 'dp_paid' && $booking->status !== 'confirmed') {
-                $booking->update([
-                    'paid_amount' => $booking->total_price,
-                    'remaining_amount' => 0,
-                    'status' => 'dp_paid',
+
+            $pending = Payment::where('invoice_id', $fresh->id)
+                ->where('status', 'pending')
+                ->latest()
+                ->lockForUpdate()
+                ->first();
+
+            if ($pending) {
+                $pending->update(['status' => 'confirmed', 'confirmed_at' => now()]);
+                $pending->syncInvoiceAndBooking();
+            } else {
+                $payment = Payment::create([
+                    'payment_number' => Payment::generatePaymentNumberSafe(),
+                    'invoice_id' => $fresh->id,
+                    'booking_id' => $fresh->booking_id,
+                    'amount' => (float) $fresh->remaining_amount,
+                    'payment_method' => 'gateway',
+                    'payment_date' => now()->format('Y-m-d'),
+                    'status' => 'confirmed',
+                    'confirmed_at' => now(),
+                    'notes' => 'Gateway: server-side verified',
                 ]);
+                $payment->syncInvoiceAndBooking();
             }
         });
     }
 
-    public function handleCallback(array $data, ?Request $request = null): ?Payment
+    /**
+     * Handle gateway callback. Provider dideteksi dari jenis signature/header
+     * lalu diverifikasi terhadap provider aktif yang sesuai.
+     */
+    public function handleCallback(array $data, ?Request $request = null, ?Invoice $invoice = null): ?Payment
     {
-        if (! $this->provider) {
+        $hasTripaySig = $request && (bool) $request->header('X-Callback-Signature');
+        $hasXenditToken = $request && (bool) $request->header('x-callback-token');
+        $hasMidtransSig = isset($data['signature_key']);
+
+        if (! $hasTripaySig && ! $hasXenditToken && ! $hasMidtransSig) {
+            Log::warning('Payment callback missing signature');
             return null;
         }
 
-        // Tripay callback format (wajib signature header)
-        if ($this->provider->api_format === 'redirect_tripay') {
-            if ($request && ! $this->verifyTripaySignature($request)) {
-                Log::warning('Tripay callback invalid signature', ['ip' => $request?->ip()]);
-                return null;
+        $providers = PaymentProvider::active()->orderByDesc('is_default')->orderBy('sort_order')->get();
+        $verifiedProvider = null;
+
+        foreach ($providers as $candidate) {
+            $valid = match (true) {
+                $hasTripaySig => $candidate->api_format === 'redirect_tripay'
+                    && $this->verifyTripaySignature($request, $candidate),
+                $hasXenditToken => $candidate->api_format === 'redirect_xendit'
+                    && $this->verifyXenditSignature($request, $candidate),
+                $hasMidtransSig => in_array($candidate->api_format, ['redirect_snap', 'redirect_va'], true)
+                    && $this->verifyMidtransSignature($data, $candidate),
+                default => false,
+            };
+
+            if ($valid) {
+                $verifiedProvider = $candidate;
+                break;
             }
-            return $this->handleTripayCallback($data);
         }
 
-        // Midtrans callback format (wajib signature_key)
-        if ($request !== null || isset($data['signature_key'])) {
-            if (! $this->verifyMidtransSignature($data)) {
-                Log::warning('Midtrans callback invalid signature', ['order_id' => $data['order_id'] ?? null]);
-                return null;
-            }
-        } else {
-            // Tanpa signature sama sekali -> tolak
-            Log::warning('Midtrans callback missing signature');
+        if (! $verifiedProvider) {
+            Log::warning('Payment callback invalid signature');
             return null;
         }
 
-        // Midtrans callback format
-        $orderId = $data['order_id'] ?? null;
-        $transactionStatus = $data['transaction_status'] ?? null;
-        $fraudStatus = $data['fraud_status'] ?? 'accept';
+        $this->provider = $verifiedProvider;
 
-        // Find invoice by order_id prefix (invoice_number part)
-        $orderIdParts = explode('-', $orderId);
+        return match ($verifiedProvider->api_format) {
+            'redirect_tripay' => $this->handleTripayCallback($data, $invoice),
+            'redirect_xendit' => $this->handleXenditCallback($data, $invoice),
+            default => $this->handleMidtransCallback($data, $invoice),
+        };
+    }
+
+    protected function resolveCallbackInvoice(string $orderRef, ?Invoice $invoice): ?Invoice
+    {
+        $orderIdParts = explode('-', $orderRef);
         array_pop($orderIdParts); // remove timestamp
         $invoiceNumber = implode('-', $orderIdParts);
 
-        $invoice = Invoice::where('invoice_number', $invoiceNumber)->first();
-        if (! $invoice) return null;
+        if (! str_starts_with($orderRef, $invoiceNumber . '-')) {
+            return null;
+        }
 
-        // Find pending payment
+        if ($invoice) {
+            return $invoice->invoice_number === $invoiceNumber ? $invoice->fresh() : null;
+        }
+
+        return Invoice::where('invoice_number', $invoiceNumber)->first();
+    }
+
+    protected function applyPaymentStatus(Invoice $invoice, string $newStatus): ?Payment
+    {
         $payment = Payment::where('invoice_id', $invoice->id)
             ->where('status', 'pending')
             ->latest()
             ->first();
 
-        if (! $payment) return null;
+        if (! $payment) {
+            return null;
+        }
 
-        // Determine payment status
-        $status = match (true) {
-            $transactionStatus === 'capture' && $fraudStatus === 'accept' => 'confirmed',
-            $transactionStatus === 'settlement' => 'confirmed',
-            $transactionStatus === 'deny' => 'failed',
-            $transactionStatus === 'cancel' => 'failed',
-            $transactionStatus === 'expire' => 'failed',
-            $transactionStatus === 'failure' => 'failed',
-            default => null,
-        };
-
-        if ($status && $payment->status !== $status) {
-            DB::transaction(function () use ($payment, $status, $invoice) {
+        if ($payment->status !== $newStatus) {
+            DB::transaction(function () use ($payment, $newStatus) {
                 $freshPayment = Payment::whereKey($payment->id)->lockForUpdate()->first();
                 if (! $freshPayment || $freshPayment->status !== 'pending') {
                     return;
                 }
-                $freshPayment->update(['status' => $status]);
-
-                if ($status === 'confirmed') {
-                    $freshInvoice = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
-                    if ($freshInvoice && $freshInvoice->status !== 'paid') {
-                        $freshInvoice->update([
-                            'paid_amount' => $freshInvoice->total_amount,
-                            'remaining_amount' => 0,
-                            'status' => 'paid',
-                        ]);
-                        $booking = $freshInvoice->booking;
-                        if ($booking) {
-                            $booking->update([
-                                'paid_amount' => $booking->total_price,
-                                'remaining_amount' => 0,
-                                'status' => 'dp_paid',
-                            ]);
-                        }
-                    }
-                }
+                $freshPayment->update([
+                    'status' => $newStatus,
+                    'confirmed_at' => $newStatus === 'confirmed' ? now() : null,
+                ]);
+                $freshPayment->syncInvoiceAndBooking();
             });
         }
 
-        return $payment;
+        return $payment->fresh();
     }
 
-    protected function handleTripayCallback(array $data): ?Payment
+    protected function handleMidtransCallback(array $data, ?Invoice $invoice = null): ?Payment
     {
-        $merchantRef = $data['merchant_ref'] ?? '';
-        $reference = $data['reference'] ?? '';
+        $orderId = $data['order_id'] ?? '';
+        $transactionStatus = $data['transaction_status'] ?? null;
+        $fraudStatus = $data['fraud_status'] ?? 'accept';
+
+        $foundInvoice = $this->resolveCallbackInvoice((string) $orderId, $invoice);
+        if (! $foundInvoice) {
+            return null;
+        }
+
+        $status = match (true) {
+            $transactionStatus === 'capture' && $fraudStatus === 'accept' => 'confirmed',
+            $transactionStatus === 'settlement' => 'confirmed',
+            in_array($transactionStatus, ['deny', 'cancel', 'expire', 'failure'], true) => 'failed',
+            default => null,
+        };
+
+        if (! $status) {
+            return null;
+        }
+
+        return $this->applyPaymentStatus($foundInvoice, $status);
+    }
+
+    protected function handleTripayCallback(array $data, ?Invoice $invoice = null): ?Payment
+    {
+        $merchantRef = (string) ($data['merchant_ref'] ?? '');
         $status = $data['status'] ?? '';
 
-        $orderIdParts = explode('-', $merchantRef);
-        array_pop($orderIdParts);
-        $invoiceNumber = implode('-', $orderIdParts);
-
-        $invoice = Invoice::where('invoice_number', $invoiceNumber)->first();
-        if (!$invoice) return null;
-
-        $payment = Payment::where('invoice_id', $invoice->id)
-            ->where('status', 'pending')
-            ->latest()
-            ->first();
-
-        if (!$payment) return null;
+        $foundInvoice = $this->resolveCallbackInvoice($merchantRef, $invoice);
+        if (! $foundInvoice) {
+            return null;
+        }
 
         $statusMap = [
             'PAID' => 'confirmed',
@@ -492,36 +716,33 @@ class PaymentGatewayService
         ];
 
         $newStatus = $statusMap[$status] ?? null;
-
-        if ($newStatus && $payment->status !== $newStatus) {
-            DB::transaction(function () use ($payment, $newStatus, $invoice) {
-                $freshPayment = Payment::whereKey($payment->id)->lockForUpdate()->first();
-                if (! $freshPayment || $freshPayment->status !== 'pending') {
-                    return;
-                }
-                $freshPayment->update(['status' => $newStatus]);
-
-                if ($newStatus === 'confirmed') {
-                    $freshInvoice = Invoice::whereKey($invoice->id)->lockForUpdate()->first();
-                    if ($freshInvoice && $freshInvoice->status !== 'paid') {
-                        $freshInvoice->update([
-                            'paid_amount' => $freshInvoice->total_amount,
-                            'remaining_amount' => 0,
-                            'status' => 'paid',
-                        ]);
-                        $booking = $freshInvoice->booking;
-                        if ($booking) {
-                            $booking->update([
-                                'paid_amount' => $booking->total_price,
-                                'remaining_amount' => 0,
-                                'status' => 'dp_paid',
-                            ]);
-                        }
-                    }
-                }
-            });
+        if (! $newStatus) {
+            return null;
         }
 
-        return $payment;
+        return $this->applyPaymentStatus($foundInvoice, $newStatus);
+    }
+
+    protected function handleXenditCallback(array $data, ?Invoice $invoice = null): ?Payment
+    {
+        $externalId = (string) ($data['external_id'] ?? '');
+        $status = strtoupper((string) ($data['status'] ?? ''));
+
+        $foundInvoice = $this->resolveCallbackInvoice($externalId, $invoice);
+        if (! $foundInvoice) {
+            return null;
+        }
+
+        $newStatus = match ($status) {
+            'PAID', 'SETTLED' => 'confirmed',
+            'EXPIRED', 'FAILED' => 'failed',
+            default => null,
+        };
+
+        if (! $newStatus) {
+            return null;
+        }
+
+        return $this->applyPaymentStatus($foundInvoice, $newStatus);
     }
 }

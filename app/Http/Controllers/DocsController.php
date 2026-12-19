@@ -29,12 +29,12 @@ class DocsController extends Controller
     protected function demoAccounts(): array
     {
         return [
-            ['role' => 'Super Admin', 'email' => 'admin@travelumrah.com', 'password' => 'password', 'scope' => 'Full akses semua fitur: manajemen user, pengaturan sistem, semua data operasional', 'color' => 'indigo'],
-            ['role' => 'Admin', 'email' => 'admin2@travelumrah.com', 'password' => 'password', 'scope' => 'CRUD semua data operasional (kecuali user & pengaturan sistem)', 'color' => 'blue'],
-            ['role' => 'Finance', 'email' => 'finance@travelumrah.com', 'password' => 'password', 'scope' => 'Invoice, payment confirmation, expense management, laporan keuangan', 'color' => 'green'],
-            ['role' => 'Branch Manager', 'email' => 'bm_bdg@travelumrah.com', 'password' => 'password', 'scope' => 'Kelola data cabang sendiri: jamaah, booking, pembayaran, laporan cabang', 'color' => 'amber'],
-            ['role' => 'Agent', 'email' => 'agent_jkt@travelumrah.com', 'password' => 'password', 'scope' => 'Input jamaah, booking, lead follow-up, upload bukti pembayaran', 'color' => 'violet'],
-            ['role' => 'Muthawif', 'email' => 'muthawif@travelumrah.com', 'password' => 'password', 'scope' => 'Lihat kloter & jamaah, absensi, laporan harian via API mobile (Sanctum)', 'color' => 'cyan'],
+            ['role' => 'Super Admin', 'email' => 'admin@travelumrah.com', 'scope' => 'Full akses semua fitur: manajemen user, pengaturan sistem, semua data operasional', 'color' => 'indigo'],
+            ['role' => 'Admin', 'email' => 'admin2@travelumrah.com', 'scope' => 'CRUD semua data operasional (kecuali user & pengaturan sistem)', 'color' => 'blue'],
+            ['role' => 'Finance', 'email' => 'finance@travelumrah.com', 'scope' => 'Invoice, payment confirmation, expense management, laporan keuangan', 'color' => 'green'],
+            ['role' => 'Branch Manager', 'email' => 'bm_bdg@travelumrah.com', 'scope' => 'Kelola data cabang sendiri: jamaah, booking, pembayaran, laporan cabang', 'color' => 'amber'],
+            ['role' => 'Agent', 'email' => 'agent_jkt@travelumrah.com', 'scope' => 'Tidak memiliki akses panel admin (kebijakan keamanan); akun tetap tersedia untuk data referensi/komisi', 'color' => 'violet'],
+            ['role' => 'Muthawif', 'email' => 'muthawif@travelumrah.com', 'scope' => 'Lihat kloter & jamaah, absensi, laporan harian via API mobile (Sanctum)', 'color' => 'cyan'],
         ];
     }
 
@@ -45,7 +45,7 @@ class DocsController extends Controller
                 ['title' => 'Data Cabang', 'detail' => 'Daftarkan kantor pusat dan cabang. Setiap cabang memiliki kuota haji, kuota umrah, komisi referral, dan rekening bank sendiri.'],
                 ['title' => 'Data Staff', 'detail' => 'Tambah user dengan 6 pilihan role: Super Admin, Admin, Finance, Branch Manager, Agent, dan Muthawif.'],
                 ['title' => 'Pengaturan Sistem', 'detail' => 'Isi brand name, bank info, threshold approval pembayaran, komisi default, dan konfigurasi lainnya di menu Settings.'],
-                ['title' => 'Payment Provider', 'detail' => 'Setup payment gateway — pilih dari 13 preset Indonesia (Midtrans, Xendit, Tripay, dll) atau isi manual. API key dienkripsi AES-256-CBC.'],
+                ['title' => 'Payment Provider', 'detail' => 'Setup payment gateway — pilih dari preset Indonesia (Midtrans, Xendit, Tripay, dll) atau isi manual. API key dienkripsi AES-256-CBC.'],
             ], 'roles' => [
                 ['name' => 'Super Admin'], ['name' => 'Admin'], ['name' => 'Finance'],
             ]],
@@ -70,7 +70,7 @@ class DocsController extends Controller
             ]],
             ['id' => 'fase5', 'num' => 5, 'color' => 'cyan', 'label' => 'Booking', 'title' => 'Booking & Transaksi — 12 Status Workflow', 'desc' => 'Booking dengan memilih jamaah, paket, tipe kamar, dan menghitung total biaya. 12 status workflow.', 'image' => '13-admin-bookings.png', 'imageUrl' => 'admin/bookings', 'steps' => [
                 ['title' => 'Buat Booking Baru', 'detail' => 'Pilih jamaah, paket, tipe kamar, agent, cabang. Nomor otomatis: BKG-YYYYMM-XXXX.'],
-                ['title' => '12 Status Workflow', 'detail' => 'pending → dp_paid → confirmed → documents_complete → visa_requested → visa_processing → visa_approved → ready_to_depart → departed → returned. Negatif: cancelled, refunded, expired.'],
+                ['title' => '12 Status Workflow', 'detail' => 'pending → dp_paid → confirmed → documents_complete →  → visa_in_review → visa_approved → ready_to_depart → departed → returned. Negatif: cancelled, refunded.'],
                 ['title' => 'Promo Code', 'detail' => 'Diskon percentage/fixed, batas pemakaian, masa berlaku, minimal booking amount.'],
                 ['title' => 'Komisi Referral', 'detail' => 'Komisi otomatis per cabang. Tracking total komisi per jamaah referral.'],
             ]],
@@ -83,7 +83,7 @@ class DocsController extends Controller
             ['id' => 'fase7', 'num' => 7, 'color' => 'teal', 'label' => 'Kloter & Visa', 'title' => 'Kloter & Visa — Pengelompokan Jamaah & Pengajuan Visa', 'desc' => 'Jamaah dikelompokkan dalam kloter dengan muthawif. Visa diajukan per jamaah dengan tracking status.', 'image' => '15-admin-clusters.png', 'imageUrl' => 'admin/clusters', 'steps' => [
                 ['title' => 'Buat Kloter', 'detail' => 'Kode kloter, nama, paket, kapasitas. Assign muthawif. Status: scheduled → departed → completed.'],
                 ['title' => 'Assign Jamaah ke Kloter', 'detail' => 'Assign booking ke kloter. Set seat number, kamar hotel, grup katering.'],
-                ['title' => 'Pengajuan Visa', 'detail' => 'Visa per jamaah. Status: draft → submitted → processing → approved/rejected.'],
+                ['title' => 'Pengajuan Visa', 'detail' => 'Visa per jamaah. Status: not_submitted → submitted → in_review → approved/rejected.'],
                 ['title' => 'Update Status Booking', 'detail' => 'Visa approved → booking auto-update. Documents complete → status update otomatis.'],
             ]],
             ['id' => 'fase8', 'num' => 8, 'color' => 'orange', 'label' => 'Pra-Keberangkatan', 'title' => 'Pra-Keberangkatan — Bus, Penerbangan, Perlengkapan & Check-in', 'desc' => 'Seminggu sebelum berangkat: assign bus, jadwalkan flight, distribusi perlengkapan, check-in jamaah.', 'image' => '23-admin-buses.png', 'imageUrl' => 'admin/buses', 'steps' => [
@@ -143,7 +143,7 @@ class DocsController extends Controller
             ]],
             ['group' => 'Operasional', 'groupColor' => 'cyan', 'items' => [
                 ['name' => 'Kloter', 'desc' => 'Kelompokkan jamaah, assign muthawif, seat, kamar, katering. 3 status workflow.', 'image' => '15-admin-clusters.png', 'url' => 'admin/clusters'],
-                ['name' => 'Visa', 'desc' => 'Pengajuan per jamaah. Status: draft → submitted → processing → approved/rejected.', 'image' => '17-admin-visas.png', 'url' => 'admin/visas'],
+                ['name' => 'Visa', 'desc' => 'Pengajuan per jamaah. Status: not_submitted → submitted → in_review → approved/rejected.', 'image' => '17-admin-visas.png', 'url' => 'admin/visas'],
                 ['name' => 'Hotel & Kamar', 'desc' => 'Hotel Makkah/Madinah, bintang, jarak ke masjid. Kamar single/double/triple/quad.', 'image' => '22-admin-hotels.png', 'url' => 'admin/hotels'],
                 ['name' => 'Bus & Penerbangan', 'desc' => 'Armada bus + assignment rute. Flight scheduling per kloter.', 'image' => '23-admin-buses.png', 'url' => 'admin/buses'],
                 ['name' => 'Perlengkapan', 'desc' => 'Koper, ihram, name tag. Distribusi & tracking allocated → picked_up → returned.', 'image' => '24-admin-equipment.png', 'url' => 'admin/equipment'],
@@ -170,7 +170,7 @@ class DocsController extends Controller
                 ['name' => 'FAQ & Halaman', 'desc' => 'FAQ dengan kategori. Halaman CMS custom (tentang kami, kebijakan privasi).', 'image' => '37-admin-faqs.png', 'url' => 'admin/faqs'],
             ]],
             ['group' => 'Integrasi', 'groupColor' => 'slate', 'items' => [
-                ['name' => 'Payment Gateway', 'desc' => '13 preset Indonesia siap pilih (Midtrans, Xendit, Tripay, dll). API key terenkripsi.', 'image' => '10-admin-dashboard.png', 'url' => 'admin/payment-providers'],
+                ['name' => 'Payment Gateway', 'desc' => 'preset Indonesia siap pilih (Midtrans, Xendit, Tripay, dll). API key terenkripsi.', 'image' => '10-admin-dashboard.png', 'url' => 'admin/payment-providers'],
             ]],
             ['group' => 'Pengaturan', 'groupColor' => 'gray', 'items' => [
                 ['name' => 'System Settings', 'desc' => 'Brand name, bank info, approval threshold, komisi default, currency rate.', 'image' => '32-admin-settings.png', 'url' => 'admin/settings'],
@@ -187,7 +187,7 @@ class DocsController extends Controller
         return [
             ['path' => '/s/paket-umrah-{bulan}-{tahun}', 'desc' => 'Paket per bulan keberangkatan. Contoh: /s/paket-umrah-ramadhan-2026'],
             ['path' => '/s/best-umrah-packages-{tahun}', 'desc' => 'Top 10 paket umrah terpopuler tahun ini — ItemList JSON-LD'],
-            ['path' => '/s/umrah-{kategori}', 'desc' => 'Filter kategori: ekonomi, standard, vip, vvip'],
+            ['path' => '/s/umrah-{kategori}', 'desc' => 'Filter kategori: reguler, vip, eksklusif'],
             ['path' => '/s/umrah-dari-{kota}', 'desc' => 'Filter kota keberangkatan: jakarta, surabaya, medan'],
             ['path' => '/s/compare/{a}-vs-{b}', 'desc' => 'Head-to-head comparison 2 paket + FAQPage schema'],
             ['path' => '/s/alternatives-to-{slug}', 'desc' => 'Alternatif paket serupa dalam budget yang mirip'],

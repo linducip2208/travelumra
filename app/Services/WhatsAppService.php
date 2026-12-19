@@ -21,8 +21,12 @@ class WhatsAppService
     public function send(string $phone, string $message): bool
     {
         if (!$this->apiUrl || !$this->apiKey) {
-            Log::info("WhatsApp: {$phone} - {$message}");
-            return true;
+            // Jangan log isi pesan (bisa berisi OTP/kode sensitif) saat gateway belum dikonfigurasi.
+            Log::warning('WhatsApp gateway belum dikonfigurasi; pesan tidak dikirim.', [
+                'phone' => $this->formatPhone($phone),
+                'length' => strlen($message),
+            ]);
+            return false;
         }
 
         try {

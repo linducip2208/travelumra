@@ -28,7 +28,7 @@ class LoyaltyRedemption extends Page implements HasForms
 
     public static function canAccess(): bool
     {
-        return in_array(auth()->user()?->role, ['super_admin', 'admin', 'agent']);
+        return in_array(auth()->user()?->role, ['super_admin', 'admin'], true);
     }
 
     public function mount(): void

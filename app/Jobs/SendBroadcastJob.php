@@ -6,6 +6,7 @@ use App\Models\Broadcast;
 use App\Services\NotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
 
 class SendBroadcastJob implements ShouldQueue
 {
@@ -19,6 +20,12 @@ class SendBroadcastJob implements ShouldQueue
         if (! $broadcast) {
             return;
         }
-        $notificationService->send($broadcast);
+
+        try {
+            $notificationService->send($broadcast);
+        } catch (\Throwable $e) {
+            $broadcast->update(['status' => 'failed']);
+            Log::error('SendBroadcastJob failed: ' . $e->getMessage(), ['broadcast_id' => $broadcast->id]);
+        }
     }
 }

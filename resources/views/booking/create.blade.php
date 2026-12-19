@@ -113,6 +113,11 @@
                     @error('nik') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="field_promo_code" class="block text-sm font-medium text-gray-700 mb-1">Kode Promo (opsional)</label>
+                    <input type="text" id="field_promo_code" name="promo_code" value="{{ old('promo_code') }}" maxlength="50" placeholder="Contoh: UMRAH10" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                    @error('promo_code') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="field_passport_number" class="block text-sm font-medium text-gray-700 mb-1">No. Paspor</label>
                     <input type="text" id="field_passport_number" name="passport_number" value="{{ old('passport_number') }}" maxlength="20" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
                 </div>

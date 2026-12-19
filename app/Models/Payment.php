@@ -56,7 +56,77 @@ class Payment extends Model
         return [
             'amount' => 'decimal:2',
             'payment_date' => 'date',
+            'confirmed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Payment $payment) {
+            if ($payment->wasRecentlyCreated || $payment->wasChanged('status') || $payment->wasChanged('amount')) {
+                $payment->syncInvoiceAndBooking();
+            }
+        });
+
+        static::deleted(function (Payment $payment) {
+            $payment->syncInvoiceAndBooking();
+        });
+    }
+
+    /**
+     * Recalculate invoice & booking paid/remaining/status from confirmed payments.
+     */
+    public function syncInvoiceAndBooking(): void
+    {
+        $invoice = Invoice::find($this->invoice_id);
+        if (! $invoice) {
+            return;
+        }
+
+        $paid = (float) Payment::where('invoice_id', $invoice->id)
+            ->where('status', 'confirmed')
+            ->sum('amount');
+        $total = (float) $invoice->total_amount;
+        $remaining = max(0, $total - $paid);
+
+        if ($invoice->status === 'cancelled' && $paid <= 0) {
+            $status = 'cancelled';
+        } elseif ($paid <= 0) {
+            $status = $invoice->status === 'overdue' && $invoice->due_date && $invoice->due_date->isPast()
+                ? 'overdue'
+                : 'unpaid';
+        } elseif ($remaining <= 0) {
+            $status = 'paid';
+        } else {
+            $status = 'partial';
+        }
+
+        $invoice->update([
+            'paid_amount' => $paid,
+            'remaining_amount' => $remaining,
+            'status' => $status,
+        ]);
+
+        $booking = $invoice->booking;
+        if (! $booking) {
+            return;
+        }
+
+        $bookingPaid = (float) Payment::where('booking_id', $booking->id)
+            ->where('status', 'confirmed')
+            ->sum('amount');
+        $bookingRemaining = max(0, (float) $booking->total_price - $bookingPaid);
+
+        $bookingData = [
+            'paid_amount' => $bookingPaid,
+            'remaining_amount' => $bookingRemaining,
+        ];
+
+        if ($remaining <= 0 && $paid > 0 && in_array($booking->status, ['pending', 'pending_approval', 'dp_paid'], true) && $booking->status !== 'dp_paid') {
+            $bookingData['status'] = 'dp_paid';
+        }
+
+        $booking->update($bookingData);
     }
 
     public function invoice(): BelongsTo

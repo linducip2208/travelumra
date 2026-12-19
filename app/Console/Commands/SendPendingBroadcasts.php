@@ -28,6 +28,15 @@ class SendPendingBroadcasts extends Command
         $this->info("Ditemukan {$broadcasts->count()} siaran, dispatch ke queue...");
 
         foreach ($broadcasts as $broadcast) {
+            // Claim atomik agar tidak ter-dispatch berulang tiap 5 menit.
+            $claimed = Broadcast::whereKey($broadcast->id)
+                ->where('status', BroadcastStatus::Scheduled)
+                ->update(['status' => BroadcastStatus::Sent->value]);
+
+            if (! $claimed) {
+                continue;
+            }
+
             SendBroadcastJob::dispatch($broadcast->id)->onQueue('broadcasts');
             $this->line("Queued: {$broadcast->title} (ID: {$broadcast->id})");
         }
