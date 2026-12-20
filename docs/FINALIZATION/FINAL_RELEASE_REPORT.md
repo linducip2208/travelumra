@@ -12,7 +12,7 @@ Branch: `finalization/enterprise-100`
 
 ## 2. Evidence
 
-- PHPUnit/Pest (PHPUnit 12): **79 tests passed, 220 assertions, 0 failed** (1 status risky dari PHPUnit, tidak ada test gagal).
+- PHPUnit/Pest (PHPUnit 12): **82 tests passed, 247 assertions, 0 failed** (1 status risky dari PHPUnit, tidak ada test gagal).
 - PHP syntax lint (`php -l` seluruh app/routes/database/tests/config): **0 error**.
 - Blade compile (`php artisan view:cache`): **success**.
 - Frontend build (`npm run build`, Vite 8 + Tailwind 4): **success**, termasuk bundle Alpine & Chart.js.
@@ -27,7 +27,9 @@ Branch: `finalization/enterprise-100`
 - Keamanan pembayaran: verifikasi nominal & mata uang callback, idempotent replay, refund status, batas nominal input manual.
 - File security: MIME/size validation, path traversal guard, log akses file.
 - Portal: halaman Profil (update terbatas) & Notifikasi; API `/me/notifications`; API versioning `/api/v1`.
-- Dashboard: widget Invoice Belum Lunas, Performa Cabang, Aktivitas Terbaru.
+- Dashboard: widget Invoice Belum Lunas, Performa Cabang, Aktivitas Terbaru, Kesiapan Keberangkatan.
+- Enterprise ops: Supplier management + relasi Expense, Daftar Tunggu (web + API), Tour Leader, Checklist Operasional per kloter, Rooming List PDF.
+- Hardening tambahan: Security headers middleware (web & API), password reset Filament, throttle form kontak.
 - Laporan Keuangan: Profitabilitas Paket; laporan operasional export PDF sudah berfungsi.
 - UI: tema emerald/gold admin & portal, hapus popup hardcoded, bundle JS lokal.
 - CI workflow & dokumentasi finalisasi lengkap.
@@ -61,7 +63,7 @@ Branch: `finalization/enterprise-100`
 1. Live sandbox/production test dengan kredensial Midtrans/Tripay/Xendit asli belum dilakukan (tidak ada kredensial).
 2. GitHub Actions run belum terverifikasi di server GitHub (workflow sudah diperbaiki & langkah lokal lulus).
 3. Flutter app belum dibuat (hanya kontrak API).
-4. Beberapa fitur enterprise lanjutan (waiting list, double-entry ledger, supplier module, checklist operasional) belum ada.
+4. Beberapa fitur enterprise lanjutan (double-entry ledger, 2FA wajib admin) belum ada.
 5. Screenshot QA dari aplikasi berjalan perlu diambil manual saat deployment.
 
 ## 6. Kesimpulan

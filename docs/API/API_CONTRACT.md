@@ -13,6 +13,7 @@ Auth: header `Authorization: Bearer <token>`. JSON accept.
 - `GET /packages/featured`
 - `GET /packages/{slug}`
 - `POST /leads` `{name, phone, email?, source, interested_package_id?, notes?}`
+- `POST /packages/{slug}/waitlist` `{name, phone, email?, notes?}` → daftar tunggu saat kuota penuh (201, unik per paket+telepon)
 
 ## Jamaah (auth)
 - `GET /me` → profil + branch/agent

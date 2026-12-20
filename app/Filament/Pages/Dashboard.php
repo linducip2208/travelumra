@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Widgets\AgentCommissionWidget;
 use App\Filament\Widgets\BookingStatusChart;
 use App\Filament\Widgets\BranchPerformanceWidget;
+use App\Filament\Widgets\DepartureReadinessWidget;
 use App\Filament\Widgets\OutstandingInvoicesWidget;
 use App\Filament\Widgets\RecentActivityWidget;
 use App\Filament\Widgets\FinanceSummaryWidget;
@@ -34,6 +35,7 @@ class Dashboard extends BaseDashboard
             LeadFollowUpWidget::class,
             OutstandingInvoicesWidget::class,
             BranchPerformanceWidget::class,
+            DepartureReadinessWidget::class,
             RecentActivityWidget::class,
         ];
     }

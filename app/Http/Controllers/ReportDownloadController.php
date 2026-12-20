@@ -93,4 +93,12 @@ class ReportDownloadController extends Controller
         $path = $pdfService->generateManifest($cluster);
         return Response::download($path, basename($path))->deleteFileAfterSend(true);
     }
+
+    public function roomingListPdf(Cluster $cluster, ReportPdfService $pdfService)
+    {
+        $this->ensureRole(['super_admin', 'admin', 'branch_manager']);
+
+        $path = $pdfService->generateRoomingList($cluster);
+        return Response::download($path, basename($path))->deleteFileAfterSend(true);
+    }
 }

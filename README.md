@@ -74,6 +74,13 @@ npm run build
 - Expense management (per booking/cabang, kategori, approval workflow)
 - Refund calculator (persentase refund berdasarkan hari sebelum keberangkatan)
 
+### Enterprise Operations
+- Daftar tunggu (waitlist) saat kuota penuh (web + API + admin workflow)
+- Supplier management (maskapai/hotel/transport/visa/catering) terhubung ke Expense
+- Tour leader, checklist operasional per kloter, dan monitoring kesiapan keberangkatan (skor & item belum siap)
+- Rooming list PDF per kamar + manifest PDF
+- Security headers global, password reset admin, audit trail otomatis
+
 ### Operasional
 - Kloter (departure groups) dengan assignment muthawif, seat, kamar, katering
 - Manajemen visa (pengajuan, verifikasi dokumen, approval/rejection, 5 status workflow)

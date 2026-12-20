@@ -30,6 +30,12 @@
 | Customer Portal | Selesai | OTP login, dashboard, booking, invoice + PDF, upload bukti, notifikasi, profil |
 | API Mobile | Selesai | Auth jamaah & muthawif, paket, lead, profil, booking, invoice + PDF, pembayaran, dokumen, itinerary, notifikasi, absensi/laporan/emergency |
 | Audit Log | Selesai | Otomatis CRUD + login/logout, resource Filament |
+| Supplier Management | Selesai | CRUD supplier (maskapai/hotel/transport/visa/catering), rekening, relasi ke Expense |
+| Daftar Tunggu (Waitlist) | Selesai | Resource admin, form publik saat kuota penuh, endpoint API `/packages/{slug}/waitlist`, anti duplikat phone+package |
+| Tour Leader & Checklist | Selesai | Tour leader pada kloter + checklist operasional per kloter (relation manager) |
+| Kesiapan Keberangkatan | Selesai | `DepartureReadinessService` + widget dashboard (skor %, status, daftar item belum siap) |
+| Rooming List PDF | Selesai | PDF per kamar dari assignment kloter + tombol di daftar kloter |
+| Security Headers & Password Reset | Selesai | Middleware header keamanan (web+API), password reset Filament, throttle form kontak |
 | Notifikasi | Selesai | WhatsApp/email (log mailer default), reminder keberangkatan/kepulangan/invoice, notifikasi portal & API |
 | Licensing / White-label | Selesai (dengan catatan) | LicenseClient v3 pairing, branding via Settings, dokumen komersial tersedia |
 | Payment Gateway 13 preset | Terbatas sengaja | Hanya 3 gateway terintegrasi nyata + simulator; preset lain tidak ditampilkan agar tidak menyesatkan |

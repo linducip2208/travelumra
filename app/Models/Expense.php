@@ -11,7 +11,7 @@ class Expense extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'expense_category_id', 'branch_id', 'booking_id',
+        'expense_category_id', 'branch_id', 'booking_id', 'supplier_id',
         'expense_number', 'description', 'amount',
         'expense_date', 'payment_method', 'recipient',
         'notes', 'status', 'created_by', 'approved_by', 'approved_at',
@@ -36,6 +36,11 @@ class Expense extends Model
     public function booking()
     {
         return $this->belongsTo(Booking::class);
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     public function creator()

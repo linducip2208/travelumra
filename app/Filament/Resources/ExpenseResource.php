@@ -85,6 +85,12 @@ class ExpenseResource extends Resource
                             ->relationship('booking', 'booking_number')
                             ->searchable()
                             ->nullable(),
+                        Select::make('supplier_id')
+                            ->label('Supplier')
+                            ->relationship('supplier', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->nullable(),
                         Select::make('payment_method')
                             ->label('Metode Pembayaran')
                             ->options([
@@ -126,6 +132,7 @@ class ExpenseResource extends Resource
                     'approved' => 'success', 'pending' => 'warning', 'rejected' => 'danger', 'draft' => 'gray',
                     default => 'gray',
                 }),
+                Tables\Columns\TextColumn::make('supplier.name')->label('Supplier')->sortable()->toggleable()->placeholder('-'),
                 Tables\Columns\TextColumn::make('branch.name')->label('Cabang')->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('creator.name')->label('Dibuat Oleh')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -135,6 +142,7 @@ class ExpenseResource extends Resource
                     'draft' => 'Draft', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected',
                 ]),
                 Tables\Filters\SelectFilter::make('branch_id')->label('Cabang')->relationship('branch', 'name'),
+                Tables\Filters\SelectFilter::make('supplier_id')->label('Supplier')->relationship('supplier', 'name'),
             ])
             ->defaultSort('expense_date', 'desc')
             ->actions([

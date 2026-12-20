@@ -18,6 +18,7 @@ class Cluster extends Model
         'name',
         'package_id',
         'muthawif_id',
+        'tour_leader_id',
         'capacity',
         'booked_count',
         'status',
@@ -31,6 +32,16 @@ class Cluster extends Model
     public function muthawif(): BelongsTo
     {
         return $this->belongsTo(User::class, 'muthawif_id');
+    }
+
+    public function tourLeader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'tour_leader_id');
+    }
+
+    public function checklists(): HasMany
+    {
+        return $this->hasMany(ClusterChecklist::class);
     }
 
     public function bookings(): BelongsToMany

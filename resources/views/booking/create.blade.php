@@ -32,7 +32,42 @@
     @if (session('error'))
         <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 mb-6">{{ session('error') }}</div>
     @endif
+    @if (session('success'))
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg p-4 mb-6">{{ session('success') }}</div>
+    @endif
 
+    @if (!empty($isFull))
+    <div class="bg-white rounded-xl border border-amber-200 p-6 shadow-sm">
+        <div class="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold mb-3">Kuota Penuh</div>
+        <h2 class="text-lg font-bold text-gray-900">Daftar Tunggu Paket {{ $package->name }}</h2>
+        <p class="text-sm text-gray-500 mt-1 mb-5">Kuota paket ini sudah penuh. Masukkan data Anda untuk masuk daftar tunggu; tim kami akan menghubungi saat kuota tersedia atau ada jadwal tambahan.</p>
+        <form action="{{ route('waitlist.store', $package->slug) }}" method="POST" class="space-y-4">
+            @csrf
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="wl_name" class="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap *</label>
+                    <input id="wl_name" type="text" name="name" value="{{ old('name') }}" required maxlength="100" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 outline-none">
+                    @error('name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="wl_phone" class="block text-sm font-medium text-gray-700 mb-1">No. Telepon / WA *</label>
+                    <input id="wl_phone" type="text" name="phone" value="{{ old('phone') }}" required maxlength="30" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 outline-none">
+                    @error('phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="wl_email" class="block text-sm font-medium text-gray-700 mb-1">Email (opsional)</label>
+                    <input id="wl_email" type="email" name="email" value="{{ old('email') }}" maxlength="150" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 outline-none">
+                    @error('email') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="wl_notes" class="block text-sm font-medium text-gray-700 mb-1">Catatan (opsional)</label>
+                    <textarea id="wl_notes" name="notes" rows="2" maxlength="1000" class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-200 focus:border-emerald-500 outline-none">{{ old('notes') }}</textarea>
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold py-3 rounded-xl hover:shadow-lg transition">Masuk Daftar Tunggu</button>
+        </form>
+    </div>
+    @else
     <form action="{{ route('booking.store', $package->slug) }}" method="POST" class="space-y-8">
         @csrf
 
@@ -208,6 +243,7 @@
             </button>
         </div>
     </form>
+    @endif
 </main>
 
 <footer class="border-t border-gray-200 mt-16 py-8 text-center text-sm text-gray-400">

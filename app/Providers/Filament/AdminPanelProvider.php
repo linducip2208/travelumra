@@ -37,6 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->passwordReset()
             ->brandName(fn () => $this->brandName())
             ->brandLogo(fn () => new \Illuminate\Support\HtmlString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="32" height="32" fill="none"><rect width="48" height="48" rx="12" fill="url(#a)"/><path d="M24 12c-2.5 0-4.5 1-6 2.5l-1.5-1.5C18.5 11 21 10 24 10s5.5 1 7.5 3L30 14.5C28.5 13 26.5 12 24 12zm8 6l-2 2c1.5 1.5 2.5 3.5 2.5 6H36c0-3.5-1.5-6.5-4-8zm-16 0c-2.5 1.5-4 4.5-4 8h3.5c0-2.5 1-4.5 2.5-6l-2-2zm3 5a5 5 0 1 0 10 0 5 5 0 0 0-10 0zm-5 7a3 3 0 1 0 0 6h20a3 3 0 1 0 0-6H14z" fill="#fff"/><defs><linearGradient id="a" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#0d9488"/><stop offset="1" stop-color="#047857"/></linearGradient></defs></svg>'))
             ->favicon(fn () => new \Illuminate\Support\HtmlString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none"><rect width="32" height="32" rx="8" fill="#0d9488"/><path d="M16 8c-1.5 0-3 .7-4 1.8l-1-1C12.5 7.2 14 6.5 16 6.5s3.5.7 5 2.3L20 9.8C19 8.7 17.5 8 16 8zm5 4l-1.3 1.3c1 1 1.7 2.3 1.7 4H24c0-2.3-1-4.3-3-5.3zm-10 0c-2 1-3 3-3 5.3h2.7c0-1.7.7-3 1.6-4L11 12zm2 3.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 0 0-7 0zm-3.3 4.5a2 2 0 1 0 0 4h13.3a2 2 0 1 0 0-4H9.7z" fill="#fff"/></svg>'))

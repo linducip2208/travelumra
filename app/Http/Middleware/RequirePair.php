@@ -49,6 +49,7 @@ class RequirePair
         if ($path === '/') return true;
         if (str_starts_with($path, '/paket-umrah')) return true;
         if (str_starts_with($path, '/booking')) return true;
+        if (str_starts_with($path, '/waitlist')) return true;
         if (str_starts_with($path, '/payment')) return true;
         if (str_starts_with($path, '/s/')) return true;
         if ($path === '/sitemap/sitemap.xml') return true;

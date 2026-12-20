@@ -23,13 +23,10 @@ class BookingController extends Controller
     {
         $package = Package::where('slug', $slug)->where('is_active', true)->firstOrFail();
 
-        if ($package->available_count <= 0) {
-            return back()->with('error', 'Maaf, kuota paket ini sudah penuh.');
-        }
-
         $providers = app(PaymentGatewayService::class)->getAvailableProviders();
+        $isFull = $package->available_count <= 0;
 
-        return view('booking.create', compact('package', 'providers'));
+        return view('booking.create', compact('package', 'providers', 'isFull'));
     }
 
     public function store(BookingStoreRequest $request, string $slug)

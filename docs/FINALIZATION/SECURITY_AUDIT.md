@@ -59,6 +59,13 @@
 - `npm audit`: **0 vulnerabilities** (Vite/PostCSS/nanoid/shell-quote/source-map-js di-upgrade via `npm audit fix`).
 - `npm audit --omit=dev`: 0 vulnerabilities.
 
+## Hardening Tambahan
+
+- Security headers global: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-XSS-Protection: 0`, HSTS saat HTTPS.
+- Filament password reset aktif (`->passwordReset()`) dengan broker bawaan Laravel.
+- Throttle form kontak publik (`5/menit`) dan waitlist (`10/menit`).
+- Waitlist dedup unik per `package_id + phone`.
+
 ## Known Limitations
 
 - Belum ada 2FA wajib untuk admin (opsional pengembangan berikutnya).

@@ -12,6 +12,7 @@ $registerApiRoutes = function () {
         Route::get('/packages', [PackageController::class, 'index']);
         Route::get('/packages/featured', [PackageController::class, 'featured']);
         Route::get('/packages/{slug}', [PackageController::class, 'show']);
+        Route::post('/packages/{slug}/waitlist', [PackageController::class, 'waitlist'])->middleware('throttle:10,1');
         Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:10,1');
         Route::post('/pilgrim/login', [PilgrimAuthController::class, 'login'])->middleware('throttle:5,1');
         Route::post('/muthawif/login', [PilgrimAuthController::class, 'muthawifLogin'])->middleware('throttle:5,1');

@@ -477,6 +477,114 @@ class HardeningTest extends TestCase
         ]);
     }
 
+    public function test_waitlist_flow_for_full_package_web_and_api(): void
+    {
+        $package = $this->makePackage([
+            'slug' => 'paket-penuh',
+            'available_count' => 0,
+        ]);
+
+        $this->get('/booking/paket-penuh')
+            ->assertStatus(200)
+            ->assertSee('Daftar Tunggu');
+
+        $this->post('/waitlist/paket-penuh', [
+            'name' => 'Calon Jamaah',
+            'phone' => '081200001111',
+            'email' => 'calon@example.test',
+        ])->assertRedirect();
+
+        $this->post('/waitlist/paket-penuh', [
+            'name' => 'Calon Jamaah',
+            'phone' => '081200001111',
+        ])->assertRedirect();
+
+        $this->assertEquals(1, \App\Models\BookingWaitlist::where('package_id', $package->id)->count());
+
+        $this->postJson('/api/v1/packages/paket-penuh/waitlist', [
+            'name' => 'Calon API',
+            'phone' => '081200002222',
+        ])->assertStatus(201)->assertJsonPath('success', true);
+
+        $this->assertEquals(2, \App\Models\BookingWaitlist::where('package_id', $package->id)->count());
+    }
+
+    public function test_departure_readiness_checklists_and_rooming_list_pdf(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+
+        $package = $this->makePackage(['departure_date' => now()->addDays(10)]);
+        $muthawif = User::factory()->create(['role' => 'muthawif', 'is_muthawif' => true, 'is_active' => true]);
+        $leader = User::factory()->create(['role' => 'branch_manager', 'is_active' => true]);
+        $cluster = Cluster::create([
+            'code' => 'CL-READY-01', 'name' => 'Kloter Kesiapan', 'package_id' => $package->id,
+            'muthawif_id' => $muthawif->id, 'tour_leader_id' => $leader->id,
+            'capacity' => 20, 'booked_count' => 1, 'status' => 'scheduled',
+        ]);
+
+        $booking = $this->makeBooking($package);
+        $cluster->bookings()->attach($booking->id, [
+            'seat_number' => '1A', 'room_number' => '101', 'catering_group' => 'A',
+        ]);
+        \App\Models\ClusterChecklist::create([
+            'cluster_id' => $cluster->id,
+            'title' => 'Konfirmasi hotel',
+            'category' => 'akomodasi',
+            'is_done' => false,
+        ]);
+
+        $readiness = app(\App\Services\DepartureReadinessService::class);
+        $result = $readiness->evaluate($cluster->fresh());
+        $this->assertGreaterThanOrEqual(0, $result['score']);
+        $this->assertLessThanOrEqual(100, $result['score']);
+        $this->assertContains('Checklist Operasional', $result['missing']);
+
+        $cluster->checklists()->update(['is_done' => true, 'completed_at' => now()]);
+        $result2 = $readiness->evaluate($cluster->fresh());
+        $this->assertNotContains('Checklist Operasional', $result2['missing']);
+
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $pdf = $this->actingAs($admin)->get('/download/rooming-list/' . $cluster->id);
+        $pdf->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', $pdf->headers->get('content-type'));
+
+        $edit = $this->actingAs($admin)->get('/admin/clusters/' . $cluster->id . '/edit');
+        $edit->assertStatus(200);
+    }
+
+    public function test_supplier_crud_relation_security_headers_and_password_reset_route(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+
+        $supplier = \App\Models\Supplier::create([
+            'name' => 'PT Maskapai Test',
+            'type' => 'airline',
+            'is_active' => true,
+        ]);
+        $category = \App\Models\ExpenseCategory::create(['name' => 'Tiket', 'slug' => 'tiket']);
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $expense = \App\Models\Expense::create([
+            'expense_number' => 'EXP-SUP-001',
+            'expense_category_id' => $category->id,
+            'supplier_id' => $supplier->id,
+            'created_by' => $admin->id,
+            'amount' => 1000000,
+            'expense_date' => now(),
+            'description' => 'Tiket pesawat',
+            'status' => 'approved',
+        ]);
+
+        $this->assertEquals('PT Maskapai Test', $expense->supplier->name);
+        $this->assertEquals(1, $supplier->expenses()->count());
+
+        $home = $this->get('/');
+        $home->assertStatus(200);
+        $this->assertEquals('nosniff', $home->headers->get('X-Content-Type-Options'));
+        $this->assertEquals('SAMEORIGIN', $home->headers->get('X-Frame-Options'));
+
+        $this->get('/admin/password-reset/request')->assertStatus(200);
+    }
+
     public function test_audit_log_records_model_changes_and_login(): void
     {
         $package = $this->makePackage(['name' => 'Paket Audit']);
@@ -633,6 +741,10 @@ class HardeningTest extends TestCase
             '/admin/currency-rates',
             '/admin/payment-providers',
             '/admin/payment-providers/create',
+            '/admin/suppliers',
+            '/admin/suppliers/create',
+            '/admin/waitlists',
+            '/admin/waitlists/create',
             '/admin/settings',
             '/admin/laporan-penjualan',
             '/admin/laporan-keuangan',

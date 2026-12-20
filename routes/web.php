@@ -9,6 +9,7 @@ Route::get('/paket-umrah', [MarketingController::class, 'packages'])->name('pack
 Route::get('/paket-umrah/{slug}', [MarketingController::class, 'packageDetail'])->name('package.detail');
 Route::get('/booking/{slug}', [\App\Http\Controllers\BookingController::class, 'create'])->name('booking.create')->middleware('throttle:30,1');
 Route::post('/booking/{slug}', [\App\Http\Controllers\BookingController::class, 'store'])->name('booking.store')->middleware('throttle:10,1');
+Route::post('/waitlist/{slug}', [\App\Http\Controllers\WaitlistController::class, 'store'])->name('waitlist.store')->middleware('throttle:10,1');
 Route::get('/booking/{bookingNumber}/success', [\App\Http\Controllers\BookingController::class, 'success'])->name('booking.success');
 Route::get('/payment/{invoice}/pay', [\App\Http\Controllers\BookingController::class, 'pay'])->name('booking.pay');
 Route::get('/payment/{invoice}/finish', [\App\Http\Controllers\BookingController::class, 'finish'])->name('payment.finish')->middleware('throttle:30,1');
@@ -18,7 +19,7 @@ Route::post('/payment/{invoice}/callback', [\App\Http\Controllers\BookingControl
 Route::post('/payment/callback', [\App\Http\Controllers\BookingController::class, 'callback'])->name('payment.callback.global')->middleware('throttle:60,1');
 Route::get('/tentang-kami', [MarketingController::class, 'about'])->name('about');
 Route::get('/kontak', [MarketingController::class, 'contact'])->name('contact');
-Route::post('/kontak', [MarketingController::class, 'contactSubmit'])->name('contact.submit');
+Route::post('/kontak', [MarketingController::class, 'contactSubmit'])->name('contact.submit')->middleware('throttle:5,1');
 Route::get('/docs', [\App\Http\Controllers\DocsController::class, 'index'])->name('docs');
 
 // CMS Routes
@@ -34,6 +35,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/download/laporan-operasional', [\App\Http\Controllers\ReportDownloadController::class, 'operationalPdf'])->name('report.operational.pdf');
     Route::get('/download/invoice/{invoice}', [\App\Http\Controllers\ReportDownloadController::class, 'invoicePdf'])->name('invoice.pdf');
     Route::get('/download/manifest/{cluster}', [\App\Http\Controllers\ReportDownloadController::class, 'manifestPdf'])->name('manifest.pdf');
+    Route::get('/download/rooming-list/{cluster}', [\App\Http\Controllers\ReportDownloadController::class, 'roomingListPdf'])->name('report.rooming_list.pdf');
 });
 
 Route::prefix('s')->group(function () {

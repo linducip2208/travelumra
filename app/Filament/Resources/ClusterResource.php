@@ -65,6 +65,11 @@ class ClusterResource extends Resource
                             ->options(User::where('is_muthawif', true)->pluck('name', 'id'))
                             ->searchable()
                             ->preload(),
+                        Forms\Components\Select::make('tour_leader_id')
+                            ->label('Tour Leader')
+                            ->options(User::where('is_active', true)->pluck('name', 'id'))
+                            ->searchable()
+                            ->preload(),
                         Forms\Components\TextInput::make('capacity')
                             ->label('Kapasitas')
                             ->numeric()
@@ -103,6 +108,10 @@ class ClusterResource extends Resource
                 Tables\Columns\TextColumn::make('muthawif.name')
                     ->label('Muthawif')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('tourLeader.name')
+                    ->label('Tour Leader')
+                    ->placeholder('-')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('capacity')
                     ->label('Kapasitas')
                     ->sortable(),
@@ -135,6 +144,12 @@ class ClusterResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->actions([
+                Actions\Action::make('rooming_list')
+                    ->label('Rooming List')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->url(fn (Cluster $record) => route('report.rooming_list.pdf', $record))
+                    ->openUrlInNewTab(),
                 \Filament\Actions\EditAction::make(),
                 \Filament\Actions\DeleteAction::make(),
             ])
@@ -149,6 +164,7 @@ class ClusterResource extends Resource
     {
         return [
             RelationManagers\ClusterPilgrimRelationManager::class,
+            RelationManagers\ClusterChecklistsRelationManager::class,
         ];
     }
 

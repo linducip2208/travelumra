@@ -16,9 +16,13 @@
 12. **Asuransi**: klaim workflow `submitted → reviewing → approved/rejected → paid`.
 13. **Laporan**: penjualan, keuangan (termasuk kategori, AR aging, profitabilitas paket), operasional; semua dari agregasi data nyata dan dapat diekspor PDF.
 
+14. **Kuota penuh → Daftar Tunggu**: halaman booking menampilkan form waitlist saat `available_count = 0`; data unik per paket+telepon tersimpan dan dapat dikelola admin (`waiting → contacted → converted/cancelled`) atau via API.
+15. **Supplier → Expense**: biaya supplier (maskapai/hotel/transport/visa/catering) tercatat pada Expense dengan relasi `supplier_id`.
+16. **Kesiapan Keberangkatan**: skor kesiapan kloter dihitung dari muthawif, tour leader, jamaah, visa approved, pelunasan, dokumen terverifikasi, checklist operasional, penerbangan, dan bus; widget dashboard menampilkan skor, status, dan item yang belum siap.
+17. **Rooming List**: PDF per kamar dari assignment kamar kloter.
+
 ## Batasan Bisnis yang Didokumentasikan
 
 - Akuntansi double-entry penuh (jurnal debit/kredit) belum diimplementasikan; laporan memakai agregasi transaksi invoice/payment/expense/refund yang konsisten dengan data sumber.
 - Kuota cabang (`quota_haji/quota_umrah/quota_used`) tersedia sebagai data master; enforcement kuota per cabang belum memblokir booking otomatis.
-- Waiting list booking belum dibuat.
-- Supplier management terpisah dan operational checklist belum dibuat sebagai modul khusus (biaya supplier dicatat lewat Expense).
+- 2FA wajib admin belum diterapkan; password reset via email sudah aktif.

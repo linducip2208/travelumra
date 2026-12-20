@@ -73,6 +73,26 @@ class ReportPdfService
         );
     }
 
+    public function generateRoomingList(Cluster $cluster): string
+    {
+        $cluster->load(['package', 'bookings.pilgrim']);
+
+        $rooms = $cluster->bookings
+            ->groupBy(fn ($b) => $b->pivot->room_number ?: 'Belum Ditentukan')
+            ->sortKeys()
+            ->map(fn ($rows, $room) => ['room' => $room, 'bookings' => $rows])
+            ->values()
+            ->toArray();
+
+        return $this->renderPdf(
+            'pdf.rooming-list',
+            compact('cluster', 'rooms'),
+            'manifests',
+            'rooming-list-' . $cluster->code . '.pdf',
+            'landscape'
+        );
+    }
+
     public function generateOperationalReport(array $filters): string
     {
         $dateFrom = $filters['date_from'] ?? now()->startOfMonth()->toDateString();

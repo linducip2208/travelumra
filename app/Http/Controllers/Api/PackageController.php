@@ -65,6 +65,34 @@ class PackageController extends Controller
         ]);
     }
 
+    public function waitlist(Request $request, string $slug): JsonResponse
+    {
+        $package = Package::where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'phone' => 'required|string|max:30',
+            'email' => 'nullable|email|max:150',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $waitlist = \App\Models\BookingWaitlist::firstOrCreate(
+            ['package_id' => $package->id, 'phone' => $validated['phone']],
+            [
+                'name' => $validated['name'],
+                'email' => $validated['email'] ?? null,
+                'notes' => $validated['notes'] ?? null,
+                'status' => 'waiting',
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Anda berhasil masuk daftar tunggu paket ini.',
+            'data' => $waitlist,
+        ], 201);
+    }
+
     public function featured(): JsonResponse
     {
         $packages = Package::where('is_active', true)
