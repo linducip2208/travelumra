@@ -50,6 +50,62 @@
             </div>
         </div>
 
+        <!-- Expense By Category -->
+        <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Pengeluaran per Kategori</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400">Kategori</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Jumlah Transaksi</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @forelse ($this->expenseByCategory as $exp)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                <td class="px-6 py-3.5 font-medium text-gray-900 dark:text-white">{{ $exp['category'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">{{ $exp['count'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">Rp {{ number_format($exp['total'], 0, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">Belum ada pengeluaran disetujui.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- AR Aging -->
+        <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">AR Aging (Piutang)</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400">Kelompok Umur</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Total Piutang</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @foreach ($this->receivableAging as $age)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                <td class="px-6 py-3.5 font-medium text-gray-900 dark:text-white">{{ $age['bucket'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">Rp {{ number_format($age['total'], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Payment Methods Table -->
         <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">

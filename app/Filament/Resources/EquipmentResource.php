@@ -125,7 +125,9 @@ class EquipmentResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            \App\Filament\Resources\EquipmentResource\RelationManagers\PilgrimEquipmentRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

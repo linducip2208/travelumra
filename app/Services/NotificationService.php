@@ -168,6 +168,24 @@ class NotificationService
         }
     }
 
+    public function sendReturnReminder(Booking $booking): void
+    {
+        $booking->loadMissing(['pilgrim', 'package']);
+        $pilgrim = $booking->pilgrim;
+        if (! $pilgrim) {
+            return;
+        }
+
+        $returnDate = $booking->package?->return_date?->format('d M Y') ?? '-';
+        $body = "Pengingat kepulangan: Booking {$booking->booking_number}, dijadwalkan kembali ke Tanah Air pada {$returnDate}. "
+            . "Mohon siapkan dokumen dan barang bawaan Anda.";
+
+        $this->sendEmail($pilgrim->email, 'Pengingat Kepulangan', $body);
+        if ($pilgrim->phone) {
+            $this->whatsApp->send($pilgrim->phone, $body);
+        }
+    }
+
     public function sendPaymentReminder(Invoice $invoice): void
     {
         $invoice->loadMissing('booking.pilgrim');

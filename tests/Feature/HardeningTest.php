@@ -286,6 +286,108 @@ class HardeningTest extends TestCase
         ]);
     }
 
+    public function test_audit_log_records_model_changes_and_login(): void
+    {
+        $package = $this->makePackage(['name' => 'Paket Audit']);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'created',
+            'entity_type' => 'package',
+            'entity_id' => $package->id,
+        ]);
+
+        $package->update(['name' => 'Paket Audit Baru']);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'updated',
+            'entity_type' => 'package',
+            'entity_id' => $package->id,
+        ]);
+
+        $user = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        event(new \Illuminate\Auth\Events\Login('web', $user, false));
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'login',
+            'entity_type' => 'auth',
+            'entity_id' => $user->id,
+        ]);
+    }
+
+    public function test_visa_status_updates_booking_status(): void
+    {
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package, ['status' => 'confirmed']);
+        $visa = \App\Models\Visa::create([
+            'pilgrim_id' => $booking->pilgrim_id,
+            'booking_id' => $booking->id,
+            'type' => 'umrah',
+            'status' => 'submitted',
+        ]);
+
+        $this->assertEquals('visa_processing', $booking->fresh()->status);
+
+        $visa->update(['status' => 'approved', 'approval_date' => now()->toDateString()]);
+        $this->assertEquals('visa_approved', $booking->fresh()->status);
+
+        $visa->update(['status' => 'rejected', 'rejection_reason' => 'Dokumen kurang']);
+        $this->assertEquals('visa_rejected', $booking->fresh()->status);
+    }
+
+    public function test_portal_and_api_can_download_own_invoice_pdf(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking);
+        $pilgrim = \App\Models\Pilgrim::find($booking->pilgrim_id);
+
+        $res = $this->withSession(['portal_pilgrim_id' => $pilgrim->id])
+            ->get('/portal/invoices/' . $invoice->id . '/pdf');
+        $res->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', $res->headers->get('content-type'));
+
+        $other = Pilgrim::factory()->create(['is_active' => true]);
+        $this->withSession(['portal_pilgrim_id' => $other->id])
+            ->get('/portal/invoices/' . $invoice->id . '/pdf')
+            ->assertStatus(404);
+
+        $token = $pilgrim->createToken('pilgrim-app')->plainTextToken;
+        $api = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->get('/api/me/invoices/' . $invoice->id . '/pdf');
+        $api->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', $api->headers->get('content-type'));
+    }
+
+    public function test_admin_edit_pages_with_relation_managers_render(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $lead = \App\Models\Lead::create([
+            'name' => 'Calon Jamaah', 'phone' => '08123456789',
+            'source' => 'website', 'status' => 'new',
+        ]);
+        $equipment = \App\Models\Equipment::create([
+            'package_id' => $package->id, 'name' => 'Koper', 'type' => 'koper',
+            'stock' => 10, 'allocated' => 0,
+        ]);
+        $visa = \App\Models\Visa::create([
+            'pilgrim_id' => $booking->pilgrim_id,
+            'booking_id' => $booking->id,
+            'type' => 'umrah',
+            'status' => 'submitted',
+        ]);
+
+        foreach ([
+            '/admin/equipment/' . $equipment->id . '/edit',
+            '/admin/visas/' . $visa->id . '/edit',
+            '/admin/leads/' . $lead->id . '/edit',
+            '/admin/check-ins/create',
+            '/admin/check-ins',
+        ] as $url) {
+            $this->actingAs($admin)->get($url)->assertStatus(200, "Gagal render {$url}");
+        }
+    }
+
     public function test_payment_approval_threshold_gates_confirmation(): void
     {
         \App\Models\ApprovalThreshold::create([

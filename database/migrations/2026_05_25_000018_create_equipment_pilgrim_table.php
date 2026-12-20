@@ -14,8 +14,9 @@ return new class extends Migration
             $table->foreignId('pilgrim_id')->constrained('pilgrims')->cascadeOnDelete();
             $table->foreignId('booking_id')->constrained('bookings')->cascadeOnDelete();
             $table->integer('quantity')->default(1);
-            $table->enum('status', ['allocated', 'picked_up']);
+            $table->enum('status', ['allocated', 'picked_up', 'returned']);
             $table->date('pickup_date')->nullable();
+            $table->timestamp('returned_at')->nullable();
             $table->timestamps();
         });
     }

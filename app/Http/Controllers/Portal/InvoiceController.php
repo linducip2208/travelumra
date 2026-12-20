@@ -41,6 +41,23 @@ class InvoiceController extends Controller
         ]);
     }
 
+    public function downloadPdf(Request $request, Invoice $invoice, \App\Services\ReportPdfService $pdfService)
+    {
+        $pilgrimId = $request->session()->get('portal_pilgrim_id');
+        if (! $pilgrimId || (int) $invoice->pilgrim_id !== (int) $pilgrimId) {
+            abort(404);
+        }
+
+        \Illuminate\Support\Facades\Gate::forUser(
+            \App\Models\Pilgrim::find($pilgrimId) ?? new \App\Models\Pilgrim()
+        )->authorize('viewPilgrim', $invoice);
+
+        $path = $pdfService->generateInvoice($invoice);
+
+        return \Illuminate\Support\Facades\Response::download($path, 'invoice-' . $invoice->invoice_number . '.pdf')
+            ->deleteFileAfterSend(true);
+    }
+
     public function uploadPayment(Request $request, Invoice $invoice)
     {
         $pilgrimId = $request->session()->get('portal_pilgrim_id');

@@ -176,6 +176,31 @@ class VisaResource extends Resource
             ])
             ->defaultSort('created_at', 'desc')
             ->actions([
+                Actions\Action::make('submit')
+                    ->label('Ajukan')->icon('heroicon-o-paper-airplane')->color('info')
+                    ->visible(fn (Visa $record) => $record->status === 'not_submitted')
+                    ->requiresConfirmation()
+                    ->action(fn (Visa $record) => $record->update(['status' => 'submitted', 'submission_date' => now()->toDateString()])),
+                Actions\Action::make('review')
+                    ->label('Review')->icon('heroicon-o-magnifying-glass')->color('warning')
+                    ->visible(fn (Visa $record) => $record->status === 'submitted')
+                    ->requiresConfirmation()
+                    ->action(fn (Visa $record) => $record->update(['status' => 'in_review'])),
+                Actions\Action::make('approve')
+                    ->label('Setujui')->icon('heroicon-o-check-circle')->color('success')
+                    ->visible(fn (Visa $record) => in_array($record->status, ['submitted', 'in_review'], true))
+                    ->requiresConfirmation()
+                    ->action(fn (Visa $record) => $record->update(['status' => 'approved', 'approval_date' => now()->toDateString()])),
+                Actions\Action::make('issue')
+                    ->label('Terbitkan')->icon('heroicon-o-identification')->color('primary')
+                    ->visible(fn (Visa $record) => $record->status === 'approved')
+                    ->requiresConfirmation()
+                    ->action(fn (Visa $record) => $record->update(['status' => 'issued', 'issue_date' => now()->toDateString()])),
+                Actions\Action::make('reject')
+                    ->label('Tolak')->icon('heroicon-o-x-circle')->color('danger')
+                    ->visible(fn (Visa $record) => ! in_array($record->status, ['rejected', 'issued', 'expired'], true))
+                    ->form([Forms\Components\Textarea::make('rejection_reason')->label('Alasan Penolakan')->required()])
+                    ->action(fn (Visa $record, array $data) => $record->update(['status' => 'rejected', 'rejection_reason' => $data['rejection_reason']])),
                 \Filament\Actions\EditAction::make(),
                 \Filament\Actions\DeleteAction::make(),
             ])
@@ -188,7 +213,9 @@ class VisaResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            \App\Filament\Resources\VisaResource\RelationManagers\VisaDocumentsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

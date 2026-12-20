@@ -92,10 +92,12 @@ class RefundResource extends Resource
                 Actions\Action::make('complete')->label('Selesaikan')->icon('heroicon-o-banknotes')->color('primary')
                     ->visible(fn (Refund $record) => $record->status === 'approved')
                     ->requiresConfirmation()
-                    ->action(fn (Refund $record) => $record->update([
-                        'status' => 'completed',
-                        'completed_at' => now(),
-                    ])),
+                    ->action(function (Refund $record) {
+                        $record->update(['status' => 'completed', 'completed_at' => now()]);
+                        if ($record->booking && ! in_array($record->booking->status, ['refunded', 'returned'], true)) {
+                            $record->booking->update(['status' => 'refunded']);
+                        }
+                    }),
                 Actions\Action::make('reject')->label('Tolak')->icon('heroicon-o-x-circle')->color('danger')
                     ->visible(fn (Refund $record) => in_array($record->status, ['pending', 'approved'], true))
                     ->requiresConfirmation()

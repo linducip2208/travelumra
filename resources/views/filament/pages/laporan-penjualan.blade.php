@@ -45,6 +45,18 @@
             </div>
         </div>
 
+        <!-- Conversion Rate -->
+        <div class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Conversion Rate Lead → Booking</p>
+                    <p class="mt-1 text-3xl font-bold tracking-tight text-gray-950 dark:text-white">{{ $this->conversionRate }}%</p>
+                    <p class="mt-1 text-xs text-gray-400">Persentase lead pada periode yang berhasil dikonversi.</p>
+                </div>
+                <x-filament::icon icon="heroicon-o-arrow-trending-up" class="h-10 w-10 text-emerald-500" />
+            </div>
+        </div>
+
         <!-- Top Packages Table -->
         <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -73,6 +85,37 @@
                         @empty
                             <tr>
                                 <td colspan="3" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">Belum ada data booking dalam periode ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Top Agents Table -->
+        <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Agen Teratas</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400">Nama Agen</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Jumlah Booking</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Total Pendapatan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @forelse ($this->topAgents as $agent)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                <td class="px-6 py-3.5 font-medium text-gray-900 dark:text-white">{{ $agent['agent_name'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">{{ number_format($agent['booking_count'], 0, ',', '.') }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">Rp {{ number_format($agent['total_revenue'] ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="3" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">Belum ada data agen dalam periode ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

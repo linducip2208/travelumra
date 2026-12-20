@@ -68,7 +68,46 @@ class InsuranceClaimResource extends Resource
                 default => 'gray',
             }),
         ])->defaultSort('created_at', 'desc')
-        ->actions([Actions\EditAction::make(), Actions\DeleteAction::make()])
+        ->actions([
+            Actions\Action::make('review')
+                ->label('Review')->icon('heroicon-o-magnifying-glass')->color('warning')
+                ->visible(fn (InsuranceClaim $record) => $record->status === 'submitted')
+                ->requiresConfirmation()
+                ->action(fn (InsuranceClaim $record) => $record->update(['status' => 'reviewing'])),
+            Actions\Action::make('approve')
+                ->label('Setujui')->icon('heroicon-o-check-circle')->color('success')
+                ->visible(fn (InsuranceClaim $record) => in_array($record->status, ['submitted', 'reviewing'], true))
+                ->form([
+                    \Filament\Forms\Components\TextInput::make('approved_amount')
+                        ->label('Nominal Disetujui')->numeric()->prefix('Rp')
+                        ->default(fn (InsuranceClaim $record) => $record->claim_amount)
+                        ->required(),
+                ])
+                ->action(function (InsuranceClaim $record, array $data) {
+                    $record->update([
+                        'status' => 'approved',
+                        'approved_amount' => $data['approved_amount'],
+                        'handled_by' => $record->handled_by ?? auth()->id(),
+                    ]);
+                    $record->insurance?->update(['status' => 'claimed']);
+                }),
+            Actions\Action::make('reject')
+                ->label('Tolak')->icon('heroicon-o-x-circle')->color('danger')
+                ->visible(fn (InsuranceClaim $record) => in_array($record->status, ['submitted', 'reviewing'], true))
+                ->form([\Filament\Forms\Components\Textarea::make('resolution')->label('Alasan Penolakan')->required()])
+                ->action(fn (InsuranceClaim $record, array $data) => $record->update([
+                    'status' => 'rejected',
+                    'resolution' => $data['resolution'],
+                    'handled_by' => $record->handled_by ?? auth()->id(),
+                ])),
+            Actions\Action::make('pay')
+                ->label('Bayarkan')->icon('heroicon-o-banknotes')->color('primary')
+                ->visible(fn (InsuranceClaim $record) => $record->status === 'approved')
+                ->requiresConfirmation()
+                ->action(fn (InsuranceClaim $record) => $record->update(['status' => 'paid', 'resolution' => $record->resolution ?: 'Klaim dibayarkan'])),
+            Actions\EditAction::make(),
+            Actions\DeleteAction::make(),
+        ])
         ->bulkActions([Actions\BulkActionGroup::make([Actions\DeleteBulkAction::make()])]);
     }
 

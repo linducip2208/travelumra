@@ -481,6 +481,22 @@ class ProgrammaticSeoController extends Controller
             ];
         }
 
+        // Halaman SEO per maskapai.
+        $airlines = Package::where('is_active', true)
+            ->whereNotNull('airline')
+            ->pluck('airline')
+            ->unique()
+            ->map(fn ($a) => Str::slug(strtolower($a)))
+            ->filter();
+
+        foreach ($airlines as $airline) {
+            $urls[] = [
+                'loc' => "{$baseUrl}/s/umrah-{$airline}",
+                'priority' => '0.5',
+                'changefreq' => 'monthly',
+            ];
+        }
+
         // Comparison and alternative pages from existing packages
         $slugs = $packages->pluck('slug');
         foreach ($slugs as $slug) {

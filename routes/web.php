@@ -46,6 +46,7 @@ Route::prefix('s')->group(function () {
     Route::get('/umrah-{kategori}', [ProgrammaticSeoController::class, 'packageByCategory'])
         ->where('kategori', 'reguler|vip|eksklusif|ekonomi|standard|vvip');
     Route::get('/umrah-{maskapai}', [ProgrammaticSeoController::class, 'byAirline'])->where('maskapai', '.*');
+    Route::get('/{maskapai}', [ProgrammaticSeoController::class, 'byAirline'])->where('maskapai', '[a-z0-9\-]+');
 });
 
 Route::get('/sitemap.xml', [ProgrammaticSeoController::class, 'sitemap']);
@@ -65,6 +66,7 @@ Route::prefix('portal')->group(function () {
         Route::get('/bookings/{booking}', [\App\Http\Controllers\Portal\BookingController::class, 'show'])->name('portal.bookings.show');
         Route::get('/invoices', [\App\Http\Controllers\Portal\InvoiceController::class, 'index'])->name('portal.invoices');
         Route::get('/invoices/{invoice}', [\App\Http\Controllers\Portal\InvoiceController::class, 'show'])->name('portal.invoices.show');
+        Route::get('/invoices/{invoice}/pdf', [\App\Http\Controllers\Portal\InvoiceController::class, 'downloadPdf'])->name('portal.invoices.pdf');
         Route::post('/invoices/{invoice}/upload-payment', [\App\Http\Controllers\Portal\InvoiceController::class, 'uploadPayment'])->name('portal.invoices.upload-payment')->middleware('throttle:10,1');
         Route::get('/files/payments/{payment}', [\App\Http\Controllers\SecureFileController::class, 'portalPayment'])->name('portal.files.payment');
     });

@@ -30,6 +30,22 @@ class SendReminderNotifications extends Command
             $bookingCount++;
         }
 
+        // Pengingat H-1 kepulangan.
+        $returningBookings = Booking::whereIn('status', ['departed', 'confirmed', 'ready_to_depart'])
+            ->whereHas('package', function ($q) {
+                $q->whereDate('return_date', now()->addDay()->toDateString());
+            })
+            ->with(['package', 'pilgrim'])
+            ->get();
+
+        $returnCount = 0;
+        foreach ($returningBookings as $booking) {
+            $notifications->sendReturnReminder($booking);
+            $date = $booking->package?->return_date?->format('d M Y') ?? '-';
+            $this->info("Return reminder: Booking {$booking->booking_number} returns on {$date}");
+            $returnCount++;
+        }
+
         $invoices = Invoice::whereIn('status', ['unpaid', 'partial', 'overdue'])
             ->whereBetween('due_date', [now()->toDateString(), now()->addDays(3)->toDateString()])
             ->with(['booking.pilgrim'])
@@ -43,10 +59,11 @@ class SendReminderNotifications extends Command
             $invoiceCount++;
         }
 
-        $this->info("Sent {$bookingCount} booking reminders and {$invoiceCount} invoice reminders.");
+        $this->info("Sent {$bookingCount} departure reminders, {$returnCount} return reminders, and {$invoiceCount} invoice reminders.");
 
         \Log::info('notifications:send-reminders', [
             'booking_reminders' => $bookingCount,
+            'return_reminders' => $returnCount,
             'invoice_reminders' => $invoiceCount,
         ]);
     }

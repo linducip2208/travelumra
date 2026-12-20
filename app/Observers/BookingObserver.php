@@ -8,6 +8,23 @@ use App\Models\Setting;
 
 class BookingObserver
 {
+    public function created(Booking $booking): void
+    {
+        // Komisi referral otomatis mengikuti persentase cabang.
+        if ($booking->referral_by && (float) $booking->referral_commission <= 0) {
+            $branch = $booking->branch
+                ?? \App\Models\Branch::find($booking->branch_id)
+                ?? \App\Models\Branch::where('type', 'main')->first();
+            $pct = (float) ($branch?->referral_commission_pct
+                ?? Setting::getValue('referral_commission_pct', 0));
+            if ($pct > 0) {
+                $booking->updateQuietly([
+                    'referral_commission' => round((float) $booking->total_price * $pct / 100, 2),
+                ]);
+            }
+        }
+    }
+
     public function updated(Booking $booking): void
     {
         if ($booking->wasChanged('status') && in_array($booking->status, ['confirmed', 'returned'], true)) {

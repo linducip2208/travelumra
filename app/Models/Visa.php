@@ -51,4 +51,32 @@ class Visa extends Model
     {
         return $this->hasMany(VisaDocument::class);
     }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Visa $visa) {
+            if (! $visa->wasRecentlyCreated && ! $visa->wasChanged('status')) {
+                return;
+            }
+            if (! $visa->booking_id) {
+                return;
+            }
+
+            $booking = Booking::find($visa->booking_id);
+            if (! $booking || in_array($booking->status, ['cancelled', 'refunded', 'departed', 'returned'], true)) {
+                return;
+            }
+
+            $newStatus = match ($visa->status) {
+                'submitted', 'in_review' => 'visa_processing',
+                'approved', 'issued' => 'visa_approved',
+                'rejected' => 'visa_rejected',
+                default => null,
+            };
+
+            if ($newStatus && $booking->status !== $newStatus) {
+                $booking->update(['status' => $newStatus]);
+            }
+        });
+    }
 }

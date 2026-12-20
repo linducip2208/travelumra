@@ -133,7 +133,9 @@ class BusResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            \App\Filament\Resources\BusResource\RelationManagers\BusAssignmentsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

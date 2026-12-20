@@ -131,10 +131,15 @@ class BroadcastResource extends Resource
                     ->label('Kirim Sekarang')
                     ->icon('heroicon-o-paper-airplane')
                     ->color('success')
-                    ->action(fn (Broadcast $record) => $record->update([
-                        'status' => 'scheduled',
-                        'scheduled_at' => now(),
-                    ]))
+                    ->action(function (Broadcast $record) {
+                        $record->update(['scheduled_at' => now()]);
+                        $claimed = Broadcast::whereKey($record->id)
+                            ->whereIn('status', ['draft', 'scheduled', 'failed'])
+                            ->update(['status' => 'sent']);
+                        if ($claimed) {
+                            \App\Jobs\SendBroadcastJob::dispatch($record->id)->onQueue('broadcasts');
+                        }
+                    })
                     ->visible(fn (Broadcast $record): bool => !in_array($record->status, ['sent', 'failed'])),
                 \Filament\Actions\EditAction::make(),
                 \Filament\Actions\DeleteAction::make(),

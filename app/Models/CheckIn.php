@@ -9,13 +9,18 @@ class CheckIn extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['booking_id', 'cluster_id', 'checked_in_at', 'checked_out_at', 'checked_in_by', 'notes'];
+    protected $fillable = [
+        'booking_id', 'cluster_id', 'checked_in_at', 'checked_out_at', 'checked_in_by',
+        'documents_verified', 'baggage_weight_kg', 'boarding_pass_number', 'notes',
+    ];
 
     protected function casts(): array
     {
         return [
             'checked_in_at' => 'datetime',
             'checked_out_at' => 'datetime',
+            'documents_verified' => 'boolean',
+            'baggage_weight_kg' => 'decimal:2',
         ];
     }
 

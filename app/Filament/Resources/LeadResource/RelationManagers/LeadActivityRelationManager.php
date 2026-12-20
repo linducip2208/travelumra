@@ -25,14 +25,11 @@ class LeadActivityRelationManager extends RelationManager
                     ->label('Tipe Aktivitas')
                     ->options(ActivityType::class)
                     ->required(),
-                Forms\Components\Textarea::make('description')
-                    ->label('Deskripsi')
+                Forms\Components\Textarea::make('content')
+                    ->label('Isi Aktivitas')
                     ->required()
                     ->columnSpanFull(),
-                Forms\Components\TextInput::make('outcome')
-                    ->label('Hasil')
-                    ->maxLength(200),
-                Forms\Components\Hidden::make('user_id')
+                Forms\Components\Hidden::make('staff_id')
                     ->default(auth()->id()),
             ]);
     }
@@ -42,9 +39,8 @@ class LeadActivityRelationManager extends RelationManager
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('type')->label('Tipe')->badge()->sortable(),
-                Tables\Columns\TextColumn::make('description')->label('Deskripsi')->limit(50)->searchable(),
-                Tables\Columns\TextColumn::make('outcome')->label('Hasil')->limit(30),
-                Tables\Columns\TextColumn::make('user.name')->label('Oleh')->sortable(),
+                Tables\Columns\TextColumn::make('content')->label('Isi')->limit(60)->searchable(),
+                Tables\Columns\TextColumn::make('staff.name')->label('Oleh')->sortable(),
                 Tables\Columns\TextColumn::make('created_at')->label('Waktu')->dateTime('d M Y H:i')->sortable(),
             ])
             ->defaultSort('created_at', 'desc')

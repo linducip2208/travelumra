@@ -57,6 +57,7 @@ class LaporanPenjualan extends Page implements HasForms
                     ->label('Kelompokkan')
                     ->options([
                         'harian' => 'Harian',
+                        'mingguan' => 'Mingguan',
                         'bulanan' => 'Bulanan',
                         'tahunan' => 'Tahunan',
                     ])
@@ -141,6 +142,7 @@ class LaporanPenjualan extends Page implements HasForms
 
         $periodOf = fn ($date) => match ($groupBy) {
             'harian' => \Carbon\Carbon::parse($date)->format('Y-m-d'),
+            'mingguan' => \Carbon\Carbon::parse($date)->format('o-\\WW'),
             'tahunan' => \Carbon\Carbon::parse($date)->format('Y'),
             default => \Carbon\Carbon::parse($date)->format('Y-m'),
         };
@@ -153,6 +155,7 @@ class LaporanPenjualan extends Page implements HasForms
         foreach ($grouped as $period => $total) {
             $labels[] = match ($groupBy) {
                 'harian' => date('d/m', strtotime($period)),
+                'mingguan' => 'Mgg ' . (int) substr($period, -2),
                 'tahunan' => (string) $period,
                 default => date('M Y', strtotime($period . '-01')),
             };
@@ -190,6 +193,47 @@ class LaporanPenjualan extends Page implements HasForms
             ->limit(10)
             ->get()
             ->toArray();
+    }
+
+    public function getTopAgentsProperty(): array
+    {
+        $state = $this->form->getState();
+        $dateFrom = $state['date_from'] ?? now()->startOfMonth()->toDateString();
+        $dateTo = $state['date_to'] ?? now()->endOfMonth()->toDateString();
+
+        return Booking::query()
+            ->whereNotNull('bookings.agent_id')
+            ->whereDate('bookings.created_at', '>=', $dateFrom)
+            ->whereDate('bookings.created_at', '<=', $dateTo)
+            ->join('users', 'bookings.agent_id', '=', 'users.id')
+            ->select('users.name as agent_name', DB::raw('COUNT(*) as booking_count'), DB::raw('SUM(bookings.total_price) as total_revenue'))
+            ->groupBy('users.id', 'users.name')
+            ->orderByDesc('total_revenue')
+            ->limit(10)
+            ->get()
+            ->toArray();
+    }
+
+    public function getConversionRateProperty(): float
+    {
+        $state = $this->form->getState();
+        $dateFrom = $state['date_from'] ?? now()->startOfMonth()->toDateString();
+        $dateTo = $state['date_to'] ?? now()->endOfMonth()->toDateString();
+
+        $total = \App\Models\Lead::whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->count();
+        if ($total === 0) {
+            return 0.0;
+        }
+        $converted = \App\Models\Lead::whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->where(function ($q) {
+                $q->where('status', 'converted')->orWhereNotNull('converted_at');
+            })
+            ->count();
+
+        return round(($converted / $total) * 100, 1);
     }
 
     public static function getNavigationLabel(): string

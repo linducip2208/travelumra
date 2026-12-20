@@ -62,6 +62,18 @@ class PilgrimController extends Controller
         ]);
     }
 
+    public function invoicePdf(Request $request, \App\Models\Invoice $invoice, \App\Services\ReportPdfService $pdfService)
+    {
+        $pilgrim = $request->user();
+        if (! $pilgrim instanceof \App\Models\Pilgrim || (int) $invoice->pilgrim_id !== (int) $pilgrim->id) {
+            return response()->json(['success' => false, 'message' => 'Invoice tidak ditemukan.'], 404);
+        }
+
+        $path = $pdfService->generateInvoice($invoice);
+
+        return response()->download($path, 'invoice-' . $invoice->invoice_number . '.pdf')->deleteFileAfterSend(true);
+    }
+
     public function itinerary(Request $request, Booking $booking): JsonResponse
     {
         $pilgrim = $request->user();

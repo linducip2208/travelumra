@@ -58,6 +58,7 @@ class LaporanKeuangan extends Page implements HasForms
                     ->label('Kelompokkan')
                     ->options([
                         'harian' => 'Harian',
+                        'mingguan' => 'Mingguan',
                         'bulanan' => 'Bulanan',
                         'tahunan' => 'Tahunan',
                     ])
@@ -145,6 +146,7 @@ class LaporanKeuangan extends Page implements HasForms
 
         $periodOf = fn ($date) => match ($groupBy) {
             'harian' => \Carbon\Carbon::parse($date)->format('Y-m-d'),
+            'mingguan' => \Carbon\Carbon::parse($date)->format('o-\\WW'),
             'tahunan' => \Carbon\Carbon::parse($date)->format('Y'),
             default => \Carbon\Carbon::parse($date)->format('Y-m'),
         };
@@ -173,6 +175,7 @@ class LaporanKeuangan extends Page implements HasForms
         foreach ($periods as $period) {
             $labels[] = match ($groupBy) {
                 'harian' => date('d/m', strtotime($period)),
+                'mingguan' => 'Mgg ' . (int) substr($period, -2),
                 'tahunan' => (string) $period,
                 default => date('M Y', strtotime($period . '-01')),
             };
@@ -224,6 +227,58 @@ class LaporanKeuangan extends Page implements HasForms
             ->orderByDesc('total')
             ->get()
             ->toArray();
+    }
+
+    public function getExpenseByCategoryProperty(): array
+    {
+        $state = $this->form->getState();
+        $dateFrom = $state['date_from'] ?? null;
+        $dateTo = $state['date_to'] ?? null;
+
+        return Expense::query()
+            ->where('status', 'approved')
+            ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
+            ->with('category')
+            ->get()
+            ->groupBy(fn ($e) => $e->category?->name ?? 'Lainnya')
+            ->map(fn ($rows, $name) => [
+                'category' => $name,
+                'count' => $rows->count(),
+                'total' => (float) $rows->sum('amount'),
+            ])
+            ->sortByDesc('total')
+            ->values()
+            ->toArray();
+    }
+
+    public function getReceivableAgingProperty(): array
+    {
+        $invoices = Invoice::whereIn('status', ['unpaid', 'partial', 'overdue'])->get();
+        $buckets = [
+            'Belum Jatuh Tempo' => 0.0,
+            '1-30 Hari' => 0.0,
+            '31-60 Hari' => 0.0,
+            '> 60 Hari' => 0.0,
+        ];
+
+        foreach ($invoices as $invoice) {
+            $remaining = (float) $invoice->remaining_amount;
+            if (! $invoice->due_date || $invoice->due_date->isFuture()) {
+                $buckets['Belum Jatuh Tempo'] += $remaining;
+                continue;
+            }
+            $days = $invoice->due_date->diffInDays(now());
+            if ($days <= 30) {
+                $buckets['1-30 Hari'] += $remaining;
+            } elseif ($days <= 60) {
+                $buckets['31-60 Hari'] += $remaining;
+            } else {
+                $buckets['> 60 Hari'] += $remaining;
+            }
+        }
+
+        return collect($buckets)->map(fn ($total, $label) => ['bucket' => $label, 'total' => $total])->values()->toArray();
     }
 
     public static function getNavigationLabel(): string

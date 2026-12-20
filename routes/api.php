@@ -22,6 +22,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     Route::get('/me', [PilgrimController::class, 'me']);
     Route::get('/me/bookings', [PilgrimController::class, 'bookings']);
     Route::get('/me/invoices', [PilgrimController::class, 'invoices']);
+    Route::get('/me/invoices/{invoice}/pdf', [PilgrimController::class, 'invoicePdf']);
     Route::get('/me/itinerary/{booking}', [PilgrimController::class, 'itinerary']);
     Route::post('/me/payments/upload', [PilgrimController::class, 'uploadPayment']);
     Route::get('/me/documents', [PilgrimController::class, 'documents']);

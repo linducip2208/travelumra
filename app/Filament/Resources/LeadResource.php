@@ -174,12 +174,12 @@ class LeadResource extends Resource
                     ->action(function (Lead $record) {
                         if (! $record->pilgrim_id) {
                             $pilgrim = Pilgrim::create([
-                                'registration_number' => Pilgrim::generateRegistrationNumber(),
+                                'registration_number' => Pilgrim::generateRegistrationNumberSafe(),
                                 'full_name' => $record->name,
                                 'phone' => $record->phone,
                                 'email' => $record->email,
                                 'city' => $record->city,
-                                'source' => $record->source?->value ?? null,
+                                'source' => $record->source instanceof \BackedEnum ? $record->source->value : ($record->source ?? 'website'),
                                 'agent_id' => $record->assigned_to,
                                 'is_active' => true,
                             ]);
@@ -193,8 +193,8 @@ class LeadResource extends Resource
                             LeadActivity::create([
                                 'lead_id' => $record->id,
                                 'staff_id' => auth()->id(),
-                                'type' => 'converted',
-                                'description' => 'Prospek dikonversi menjadi jemaah #' . $pilgrim->registration_number,
+                                'type' => 'note',
+                                'content' => 'Prospek dikonversi menjadi jemaah #' . $pilgrim->registration_number,
                             ]);
 
                             return redirect(BookingResource::getUrl('create', ['pilgrim_id' => $pilgrim->id]));
