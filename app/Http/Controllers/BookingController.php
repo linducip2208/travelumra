@@ -155,6 +155,17 @@ class BookingController extends Controller
         $invoice = $result['invoice'];
         $request->session()->put('booking_access.' . $booking->id, true);
 
+        // Konfirmasi booking via WhatsApp (queue).
+        $booking->loadMissing(['pilgrim', 'package']);
+        if ($booking->pilgrim?->phone) {
+            \App\Jobs\SendWhatsAppJob::dispatch(
+                $booking->pilgrim->phone,
+                "Assalamualaikum {$booking->pilgrim->full_name}, booking {$booking->booking_number} untuk paket {$booking->package?->name} berhasil dibuat. "
+                . "Total: Rp " . number_format((float) $booking->total_price, 0, ',', '.')
+                . ". Silakan cek portal jamaah untuk detail & pembayaran."
+            )->afterResponse();
+        }
+
         // Payment gateway redirect
         if ($validated['payment_method'] === 'gateway') {
             $provider = PaymentProvider::active()->findOrFail($validated['payment_provider_id']);

@@ -54,7 +54,7 @@
         <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
                 <h3 class="text-base font-semibold text-gray-950 dark:text-white">Keberangkatan Mendatang</h3>
-                <x-filament::button tag="button" color="gray" size="sm" class="cursor-pointer">
+                <x-filament::button tag="a" href="{{ route('report.operational.pdf', $this->form->getState()) }}" color="gray" size="sm" target="_blank">
                     <x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4 mr-1" />
                     Export PDF
                 </x-filament::button>

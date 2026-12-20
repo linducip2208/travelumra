@@ -73,6 +73,56 @@ class ReportPdfService
         );
     }
 
+    public function generateOperationalReport(array $filters): string
+    {
+        $dateFrom = $filters['date_from'] ?? now()->startOfMonth()->toDateString();
+        $dateTo = $filters['date_to'] ?? now()->endOfMonth()->toDateString();
+
+        $totalDepartures = Booking::whereIn('status', ['departed', 'returned'])
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->count();
+
+        $activeClusters = Cluster::whereNotIn('status', ['completed', 'cancelled'])
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->count();
+
+        $visaApproved = \App\Models\Visa::where('status', 'approved')
+            ->whereDate('approval_date', '>=', $dateFrom)
+            ->whereDate('approval_date', '<=', $dateTo)
+            ->count();
+
+        $equipmentDistributed = (int) \Illuminate\Support\Facades\DB::table('equipment_pilgrim')
+            ->whereIn('status', ['allocated', 'picked_up'])
+            ->sum('quantity');
+
+        $upcomingDepartures = \App\Models\Package::query()
+            ->where('is_active', true)
+            ->whereDate('departure_date', '>=', $dateFrom)
+            ->whereDate('departure_date', '<=', $dateTo)
+            ->withCount('bookings')
+            ->orderBy('departure_date')
+            ->limit(20)
+            ->get()
+            ->map(fn ($p) => [
+                'package_name' => $p->name,
+                'departure_date' => $p->departure_date?->format('d/m/Y') ?? '-',
+                'pilgrims_count' => $p->bookings_count,
+                'quota' => $p->quota,
+                'status' => $p->bookings_count >= $p->quota ? 'Penuh' : 'Tersedia',
+            ])
+            ->toArray();
+
+        return $this->renderPdf(
+            'pdf.laporan-operasional',
+            compact('dateFrom', 'dateTo', 'totalDepartures', 'activeClusters', 'visaApproved', 'equipmentDistributed', 'upcomingDepartures'),
+            'reports',
+            'laporan-operasional-' . date('Ymd-His') . '.pdf',
+            'landscape'
+        );
+    }
+
     public function generateFinanceReport(array $filters): string
     {
         $dateFrom = $filters['date_from'] ?? now()->startOfMonth()->toDateString();

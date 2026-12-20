@@ -286,6 +286,90 @@ class HardeningTest extends TestCase
         ]);
     }
 
+    public function test_operational_report_pdf_can_be_downloaded_by_allowed_roles(): void
+    {
+        $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $finance = User::factory()->create(['role' => 'finance', 'is_active' => true]);
+
+        $res = $this->actingAs($admin)->get('/download/laporan-operasional');
+        $res->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', $res->headers->get('content-type'));
+
+        $this->actingAs($finance)->get('/download/laporan-operasional')->assertStatus(403);
+    }
+
+    public function test_scheduled_blog_post_is_hidden_until_published_at(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        \App\Models\BlogPost::create([
+            'title' => 'Artikel Terjadwal Masa Depan',
+            'slug' => 'artikel-terjadwal-masa-depan',
+            'content' => '<p>Isi</p>',
+            'user_id' => $admin->id,
+            'is_published' => true,
+            'published_at' => now()->addDay(),
+        ]);
+        \App\Models\BlogPost::create([
+            'title' => 'Artikel Sudah Terbit',
+            'slug' => 'artikel-sudah-terbit',
+            'content' => '<p>Isi</p>',
+            'user_id' => $admin->id,
+            'is_published' => true,
+            'published_at' => now()->subHour(),
+        ]);
+
+        $this->get('/blog')->assertStatus(200)->assertSee('Artikel Sudah Terbit')->assertDontSee('Artikel Terjadwal Masa Depan');
+        $this->get('/blog/artikel-terjadwal-masa-depan')->assertStatus(404);
+        $this->get('/blog/artikel-sudah-terbit')->assertStatus(200);
+    }
+
+    public function test_city_seo_matches_airport_with_separator(): void
+    {
+        $this->makePackage([
+            'name' => 'Paket Jakarta Spesial',
+            'departure_airport' => 'CGK - Jakarta',
+        ]);
+
+        $this->get('/s/umrah-dari-cgk-jakarta')->assertStatus(200)->assertSee('Paket Jakarta Spesial');
+    }
+
+    public function test_loyalty_redemption_applies_discount_to_booking_and_invoice(): void
+    {
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking);
+        $pilgrim = Pilgrim::find($booking->pilgrim_id);
+        \App\Models\LoyaltyPoint::create([
+            'pilgrim_id' => $pilgrim->id,
+            'points' => 100,
+            'transaction_type' => 'earned',
+            'description' => 'Poin awal',
+        ]);
+
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $this->actingAs($admin);
+
+        \Livewire\Livewire::test(\App\Filament\Pages\LoyaltyRedemption::class)
+            ->set('data.pilgrim_id', $pilgrim->id)
+            ->set('data.booking_id', $booking->id)
+            ->set('data.points', 50)
+            ->set('data.value_rupiah', 50000)
+            ->set('data.description', 'Tukar poin')
+            ->call('redeem');
+
+        $this->assertEquals(50000, (float) $booking->fresh()->discount);
+        $this->assertEquals(9950000, (float) $booking->fresh()->total_price);
+        $this->assertEquals(9950000, (float) $invoice->fresh()->total_amount);
+        $this->assertEquals(9950000, (float) $invoice->fresh()->remaining_amount);
+        $this->assertDatabaseHas('loyalty_points', [
+            'pilgrim_id' => $pilgrim->id,
+            'booking_id' => $booking->id,
+            'transaction_type' => 'redeemed',
+            'points' => 50,
+        ]);
+    }
+
     public function test_audit_log_records_model_changes_and_login(): void
     {
         $package = $this->makePackage(['name' => 'Paket Audit']);

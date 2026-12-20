@@ -155,6 +155,9 @@ class MarketingController extends Controller
     {
         $posts = BlogPost::with(['category', 'author'])
             ->where('is_published', true)
+            ->where(function ($q) {
+                $q->whereNull('published_at')->orWhere('published_at', '<=', now());
+            })
             ->orderBy('published_at', 'desc')
             ->paginate(9);
 
@@ -168,9 +171,15 @@ class MarketingController extends Controller
         $post = BlogPost::with(['category', 'author'])
             ->where('slug', $slug)
             ->where('is_published', true)
+            ->where(function ($q) {
+                $q->whereNull('published_at')->orWhere('published_at', '<=', now());
+            })
             ->firstOrFail();
 
         $relatedPosts = BlogPost::where('is_published', true)
+            ->where(function ($q) {
+                $q->whereNull('published_at')->orWhere('published_at', '<=', now());
+            })
             ->where('id', '!=', $post->id)
             ->where('blog_category_id', $post->blog_category_id)
             ->latest('published_at')

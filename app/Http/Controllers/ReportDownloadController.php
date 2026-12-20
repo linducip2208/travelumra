@@ -65,6 +65,19 @@ class ReportDownloadController extends Controller
         return Response::download($path, basename($path))->deleteFileAfterSend(true);
     }
 
+    public function operationalPdf(Request $request, ReportPdfService $pdfService)
+    {
+        $this->ensureRole(['super_admin', 'admin', 'branch_manager']);
+
+        $filters = [
+            'date_from' => $request->get('date_from', now()->startOfMonth()->toDateString()),
+            'date_to' => $request->get('date_to', now()->endOfMonth()->toDateString()),
+        ];
+
+        $path = $pdfService->generateOperationalReport($filters);
+        return Response::download($path, basename($path))->deleteFileAfterSend(true);
+    }
+
     public function invoicePdf(Invoice $invoice, ReportPdfService $pdfService)
     {
         abort_unless($this->canAccessInvoice($invoice), 403, 'Anda tidak memiliki akses ke invoice ini.');

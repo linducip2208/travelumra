@@ -88,9 +88,9 @@ class LaporanOperasional extends Page implements HasForms
             ->when($dateTo, fn ($q) => $q->whereDate('approval_date', '<=', $dateTo))
             ->count();
 
-        $equipmentDistributed = Equipment::query()
-            ->where('allocated', '>', 0)
-            ->sum('allocated');
+        $equipmentDistributed = (int) DB::table('equipment_pilgrim')
+            ->whereIn('status', ['allocated', 'picked_up'])
+            ->sum('quantity');
 
         return [
             [

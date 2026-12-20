@@ -31,6 +31,7 @@ Route::get('/halaman/{slug}', [MarketingController::class, 'page'])->name('page.
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/download/laporan-penjualan', [\App\Http\Controllers\ReportDownloadController::class, 'salesPdf'])->name('report.sales.pdf');
     Route::get('/download/laporan-keuangan', [\App\Http\Controllers\ReportDownloadController::class, 'financePdf'])->name('report.finance.pdf');
+    Route::get('/download/laporan-operasional', [\App\Http\Controllers\ReportDownloadController::class, 'operationalPdf'])->name('report.operational.pdf');
     Route::get('/download/invoice/{invoice}', [\App\Http\Controllers\ReportDownloadController::class, 'invoicePdf'])->name('invoice.pdf');
     Route::get('/download/manifest/{cluster}', [\App\Http\Controllers\ReportDownloadController::class, 'manifestPdf'])->name('manifest.pdf');
 });

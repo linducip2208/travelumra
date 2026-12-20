@@ -55,5 +55,21 @@ class CreateBooking extends CreateRecord
         if ($booking->status === 'pending') {
             app(ApprovalService::class)->autoFlagForApproval($booking);
         }
+
+        // Kurangi kuota paket untuk booking yang dibuat via admin.
+        $package = $booking->package;
+        if ($package && $package->available_count > 0) {
+            $package->decrement('available_count');
+            $package->increment('booked_count');
+        }
+
+        $booking->loadMissing(['pilgrim', 'package']);
+        if ($booking->pilgrim?->phone) {
+            \App\Jobs\SendWhatsAppJob::dispatch(
+                $booking->pilgrim->phone,
+                "Assalamualaikum {$booking->pilgrim->full_name}, booking {$booking->booking_number} untuk paket {$booking->package?->name} telah dibuat oleh tim kami. "
+                . "Total: Rp " . number_format((float) $booking->total_price, 0, ',', '.') . "."
+            );
+        }
     }
 }

@@ -163,10 +163,14 @@ class ProgrammaticSeoController extends Controller
         $kota = str_replace('-', ' ', strtolower($kota));
         $kotaTitle = ucwords($kota);
 
+        $words = array_values(array_filter(preg_split('/\s+/', $kota) ?: [], fn ($w) => strlen($w) >= 2));
+
         $packages = Package::where('is_active', true)
-            ->where(function ($q) use ($kota) {
-                $q->where('departure_airport', 'like', "%{$kota}%")
-                  ->orWhere('departure_airport', 'like', '%' . strtoupper(substr($kota, 0, 3)) . '%');
+            ->where(function ($q) use ($kota, $words) {
+                $q->where('departure_airport', 'like', "%{$kota}%");
+                foreach ($words as $word) {
+                    $q->orWhere('departure_airport', 'like', "%{$word}%");
+                }
             })
             ->orderBy('departure_date')
             ->take(20)
@@ -394,7 +398,12 @@ class ProgrammaticSeoController extends Controller
         $urls[] = ['loc' => "{$baseUrl}/kontak", 'priority' => '0.7', 'changefreq' => 'monthly'];
 
         // Blog posts
-        $blogPosts = \App\Models\BlogPost::where('is_published', true)->orderBy('updated_at', 'desc')->get();
+        $blogPosts = \App\Models\BlogPost::where('is_published', true)
+            ->where(function ($q) {
+                $q->whereNull('published_at')->orWhere('published_at', '<=', now());
+            })
+            ->orderBy('updated_at', 'desc')
+            ->get();
         foreach ($blogPosts as $post) {
             $urls[] = [
                 'loc' => "{$baseUrl}/blog/{$post->slug}",
