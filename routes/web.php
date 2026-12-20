@@ -70,6 +70,9 @@ Route::prefix('portal')->group(function () {
         Route::get('/invoices/{invoice}/pdf', [\App\Http\Controllers\Portal\InvoiceController::class, 'downloadPdf'])->name('portal.invoices.pdf');
         Route::post('/invoices/{invoice}/upload-payment', [\App\Http\Controllers\Portal\InvoiceController::class, 'uploadPayment'])->name('portal.invoices.upload-payment')->middleware('throttle:10,1');
         Route::get('/files/payments/{payment}', [\App\Http\Controllers\SecureFileController::class, 'portalPayment'])->name('portal.files.payment');
+        Route::get('/notifikasi', [\App\Http\Controllers\Portal\NotificationController::class, 'index'])->name('portal.notifications');
+        Route::get('/profil', [\App\Http\Controllers\Portal\ProfileController::class, 'show'])->name('portal.profile');
+        Route::put('/profil', [\App\Http\Controllers\Portal\ProfileController::class, 'update'])->name('portal.profile.update')->middleware('throttle:20,1');
     });
 });
 

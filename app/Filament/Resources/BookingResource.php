@@ -99,7 +99,7 @@ class BookingResource extends Resource
                     ->schema([
                         Forms\Components\TextInput::make('paid_amount')->label('Sudah Dibayar')->numeric()->prefix('Rp')->default(0)->disabled()->dehydrated(false),
                         Forms\Components\TextInput::make('remaining_amount')->label('Sisa')->numeric()->prefix('Rp')->disabled()->dehydrated(false),
-                        Forms\Components\Select::make('referral_by')->label('Referral Dari')->relationship('referralBy', 'full_name')->searchable(),
+                        Forms\Components\Select::make('referral_by')->label('Referral Dari')->relationship('referral', 'full_name')->searchable(),
                         Forms\Components\TextInput::make('referral_commission')->label('Komisi Referral')->numeric()->prefix('Rp')->default(0),
                     ])->columns(2),
                 Schemas\Components\Section::make('Informasi Tambahan')

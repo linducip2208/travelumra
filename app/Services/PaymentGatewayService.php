@@ -645,7 +645,7 @@ class PaymentGatewayService
         return Invoice::where('invoice_number', $invoiceNumber)->first();
     }
 
-    protected function applyPaymentStatus(Invoice $invoice, string $newStatus): ?Payment
+    protected function applyPaymentStatus(Invoice $invoice, string $newStatus, ?float $expectedAmount = null): ?Payment
     {
         $payment = Payment::where('invoice_id', $invoice->id)
             ->where('status', 'pending')
@@ -653,6 +653,21 @@ class PaymentGatewayService
             ->first();
 
         if (! $payment) {
+            // Idempotent replay: callback ulang untuk invoice yang sudah lunas.
+            $latest = Payment::where('invoice_id', $invoice->id)->latest()->first();
+            if ($invoice->fresh()->status === 'paid' && $latest && $latest->status === 'confirmed') {
+                return $latest;
+            }
+            return null;
+        }
+
+        // Jangan pernah percaya nominal dari callback tanpa verifikasi terhadap tagihan.
+        if ($expectedAmount !== null && abs((float) $payment->amount - $expectedAmount) > 0.01) {
+            Log::warning('Payment callback amount mismatch', [
+                'invoice' => $invoice->invoice_number,
+                'expected' => (float) $payment->amount,
+                'received' => $expectedAmount,
+            ]);
             return null;
         }
 
@@ -687,6 +702,7 @@ class PaymentGatewayService
         $status = match (true) {
             $transactionStatus === 'capture' && $fraudStatus === 'accept' => 'confirmed',
             $transactionStatus === 'settlement' => 'confirmed',
+            $transactionStatus === 'refund' => 'refunded',
             in_array($transactionStatus, ['deny', 'cancel', 'expire', 'failure'], true) => 'failed',
             default => null,
         };
@@ -695,7 +711,14 @@ class PaymentGatewayService
             return null;
         }
 
-        return $this->applyPaymentStatus($foundInvoice, $status);
+        if (! empty($data['currency']) && strtoupper((string) $data['currency']) !== 'IDR') {
+            Log::warning('Midtrans callback currency mismatch', ['currency' => $data['currency']]);
+            return null;
+        }
+
+        $expected = isset($data['gross_amount']) && is_numeric($data['gross_amount']) ? (float) $data['gross_amount'] : null;
+
+        return $this->applyPaymentStatus($foundInvoice, $status, $expected);
     }
 
     protected function handleTripayCallback(array $data, ?Invoice $invoice = null): ?Payment
@@ -712,7 +735,7 @@ class PaymentGatewayService
             'PAID' => 'confirmed',
             'EXPIRED' => 'failed',
             'FAILED' => 'failed',
-            'REFUND' => 'failed',
+            'REFUND' => 'refunded',
         ];
 
         $newStatus = $statusMap[$status] ?? null;
@@ -720,7 +743,14 @@ class PaymentGatewayService
             return null;
         }
 
-        return $this->applyPaymentStatus($foundInvoice, $newStatus);
+        if (! empty($data['currency']) && strtoupper((string) $data['currency']) !== 'IDR') {
+            Log::warning('Tripay callback currency mismatch', ['currency' => $data['currency']]);
+            return null;
+        }
+
+        $expected = isset($data['amount']) && is_numeric($data['amount']) ? (float) $data['amount'] : null;
+
+        return $this->applyPaymentStatus($foundInvoice, $newStatus, $expected);
     }
 
     protected function handleXenditCallback(array $data, ?Invoice $invoice = null): ?Payment
@@ -735,6 +765,7 @@ class PaymentGatewayService
 
         $newStatus = match ($status) {
             'PAID', 'SETTLED' => 'confirmed',
+            'REFUNDED' => 'refunded',
             'EXPIRED', 'FAILED' => 'failed',
             default => null,
         };
@@ -743,6 +774,13 @@ class PaymentGatewayService
             return null;
         }
 
-        return $this->applyPaymentStatus($foundInvoice, $newStatus);
+        if (! empty($data['currency']) && strtoupper((string) $data['currency']) !== 'IDR') {
+            Log::warning('Xendit callback currency mismatch', ['currency' => $data['currency']]);
+            return null;
+        }
+
+        $expected = isset($data['amount']) && is_numeric($data['amount']) ? (float) $data['amount'] : null;
+
+        return $this->applyPaymentStatus($foundInvoice, $newStatus, $expected);
     }
 }

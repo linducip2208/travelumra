@@ -157,6 +157,16 @@ Setiap halaman dilengkapi JSON-LD schema, meta tags, dan konten 300+ kata.
 3. Verifikasi kepemilikan
 4. Submit sitemap: `https://[domain-anda]/sitemap.xml`
 
+## Dokumentasi
+
+- `docs/FINALIZATION/` — audit arsitektur, keamanan, database, workflow, API, UI/UX, dan laporan rilis final.
+- `docs/ARCHITECTURE/OVERVIEW.md`, `docs/SECURITY/SECURITY_MODEL.md`, `docs/FINANCE/FINANCIAL_MODEL.md`.
+- `docs/API/API_CONTRACT.md` — kontrak API mobile (`/api/v1` kanonik, `/api` kompatibilitas mundur).
+- `docs/DEPLOYMENT/` — instalasi, checklist produksi, backup/restore, troubleshooting.
+- `docs/USER_GUIDES/` — panduan admin & portal jamaah.
+- `docs/COMMERCIAL_LICENSE.md` — ketentuan lisensi & white-label.
+- `docs/SCREENSHOTS/README.md` — panduan mengambil screenshot nyata via Playwright.
+
 ## License
 
 Sistem lisensi menggunakan whitelabel.co.id v3 pairing:

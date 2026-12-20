@@ -44,6 +44,19 @@ class PilgrimController extends Controller
         ]);
     }
 
+    public function notifications(Request $request, \App\Services\PilgrimNotificationService $service): JsonResponse
+    {
+        $pilgrim = $request->user();
+        if (! $pilgrim instanceof \App\Models\Pilgrim) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized.'], 401);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $service->forPilgrim($pilgrim),
+        ]);
+    }
+
     public function invoices(Request $request): JsonResponse
     {
         $pilgrim = $request->user();

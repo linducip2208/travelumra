@@ -1,3 +1,5 @@
+> Dokumentasi deployment enterprise terbaru: `docs/DEPLOYMENT/` (INSTALLATION, PRODUCTION_CHECKLIST, BACKUP_RESTORE, TROUBLESHOOTING) dan laporan finalisasi `docs/FINALIZATION/`.
+
 # Deploy Travel Umrah — Production Setup
 
 Panduan lengkap deployment aplikasi **Travel Umrah** ke server production.

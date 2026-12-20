@@ -94,7 +94,7 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    @vite('resources/js/chart.js')
     <script>
         document.addEventListener('livewire:initialized', () => {
             let chartInstance = null;

@@ -25,6 +25,8 @@
                     <a href="{{ route('portal.dashboard') }}" class="text-sm font-medium {{ request()->routeIs('portal.dashboard') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }} transition">Dashboard</a>
                     <a href="{{ route('portal.bookings') }}" class="text-sm font-medium {{ request()->routeIs('portal.bookings*') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }} transition">Booking</a>
                     <a href="{{ route('portal.invoices') }}" class="text-sm font-medium {{ request()->routeIs('portal.invoices*') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }} transition">Invoice</a>
+                    <a href="{{ route('portal.notifications') }}" class="text-sm font-medium {{ request()->routeIs('portal.notifications') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }} transition">Notifikasi</a>
+                    <a href="{{ route('portal.profile') }}" class="text-sm font-medium {{ request()->routeIs('portal.profile*') ? 'text-primary-600' : 'text-gray-600 hover:text-primary-600' }} transition">Profil</a>
                     <a href="{{ route('packages') }}" class="text-sm font-medium text-primary-600 hover:text-primary-700 transition">+ Pesan Paket</a>
                 </nav>
                 <div class="flex items-center gap-4">
@@ -41,8 +43,10 @@
             <nav id="portal-mobile-nav" class="hidden md:hidden pb-4 flex flex-col gap-1" aria-label="Navigasi portal">
                 <a href="{{ route('portal.dashboard') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.dashboard') ? 'bg-indigo-50 text-indigo-600' : 'text-gray-600 hover:bg-gray-50' }}">Dashboard</a>
                 <a href="{{ route('portal.bookings') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.bookings*') ? 'bg-indigo-50 text-indigo-600' : 'text-gray-600 hover:bg-gray-50' }}">Booking</a>
-                <a href="{{ route('portal.invoices') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.invoices*') ? 'bg-indigo-50 text-indigo-600' : 'text-gray-600 hover:bg-gray-50' }}">Invoice</a>
-                <a href="{{ route('packages') }}" class="px-2 py-2 text-sm font-medium rounded-lg text-indigo-600 hover:bg-indigo-50">+ Pesan Paket</a>
+                <a href="{{ route('portal.invoices') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.invoices*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-gray-50' }}">Invoice</a>
+                <a href="{{ route('portal.notifications') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.notifications') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-gray-50' }}">Notifikasi</a>
+                <a href="{{ route('portal.profile') }}" class="px-2 py-2 text-sm font-medium rounded-lg {{ request()->routeIs('portal.profile*') ? 'bg-emerald-50 text-emerald-700' : 'text-gray-600 hover:bg-gray-50' }}">Profil</a>
+                <a href="{{ route('packages') }}" class="px-2 py-2 text-sm font-medium rounded-lg text-emerald-700 hover:bg-emerald-50">+ Pesan Paket</a>
             </nav>
             </div>
         </div>

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Booking;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -279,6 +280,49 @@ class LaporanKeuangan extends Page implements HasForms
         }
 
         return collect($buckets)->map(fn ($total, $label) => ['bucket' => $label, 'total' => $total])->values()->toArray();
+    }
+
+    public function getPackageProfitabilityProperty(): array
+    {
+        $state = $this->form->getState();
+        $dateFrom = $state['date_from'] ?? null;
+        $dateTo = $state['date_to'] ?? null;
+
+        $bookings = Booking::query()
+            ->whereNotIn('status', ['cancelled', 'refunded'])
+            ->when($dateFrom, fn ($q) => $q->whereDate('created_at', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('created_at', '<=', $dateTo))
+            ->with('package:id,name')
+            ->get(['package_id', 'total_price']);
+
+        $expenses = Expense::query()
+            ->where('status', 'approved')
+            ->whereNotNull('booking_id')
+            ->when($dateFrom, fn ($q) => $q->whereDate('expense_date', '>=', $dateFrom))
+            ->when($dateTo, fn ($q) => $q->whereDate('expense_date', '<=', $dateTo))
+            ->with('booking:id,package_id')
+            ->get(['booking_id', 'amount']);
+
+        $expenseByPackage = $expenses
+            ->groupBy(fn ($e) => $e->booking?->package_id)
+            ->map(fn ($rows) => (float) $rows->sum('amount'));
+
+        return $bookings
+            ->groupBy('package_id')
+            ->map(function ($rows, $packageId) use ($expenseByPackage) {
+                $revenue = (float) $rows->sum('total_price');
+                $expense = (float) ($expenseByPackage[$packageId] ?? 0);
+                return [
+                    'package_name' => $rows->first()->package?->name ?? 'Tanpa Paket',
+                    'bookings' => $rows->count(),
+                    'revenue' => $revenue,
+                    'expense' => $expense,
+                    'margin' => $revenue - $expense,
+                ];
+            })
+            ->sortByDesc('margin')
+            ->values()
+            ->toArray();
     }
 
     public static function getNavigationLabel(): string

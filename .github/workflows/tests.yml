@@ -18,7 +18,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
-          extensions: mbstring, pdo_sqlite, sqlite3, openssl, fileinfo
+          extensions: mbstring, pdo_sqlite, sqlite3, openssl, fileinfo, gd, curl, dom, xml, zip
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -26,8 +26,30 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Prepare Laravel writable directories
+        run: |
+          mkdir -p bootstrap/cache \
+            storage/framework/cache/data \
+            storage/framework/sessions \
+            storage/framework/views \
+            storage/framework/testing \
+            storage/logs \
+            storage/app/private \
+            storage/app/public
+
       - name: Install PHP dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
+        run: |
+          composer validate --no-check-publish
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          php artisan package:discover --ansi
 
       - name: Prepare environment
         run: |

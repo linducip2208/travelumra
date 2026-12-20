@@ -20,7 +20,10 @@ class VisaDocumentsRelationManager extends RelationManager
     {
         return $schema->schema([
             Forms\Components\TextInput::make('document_type')->label('Jenis Dokumen')->required()->maxLength(100),
-            Forms\Components\FileUpload::make('file_path')->label('File')->directory('visa-documents')->disk('local')->visibility('private')->required(),
+            Forms\Components\FileUpload::make('file_path')->label('File')
+                ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
+                ->maxSize(10240)
+                ->directory('visa-documents')->disk('local')->visibility('private')->required(),
             Forms\Components\Select::make('status')->label('Status')->options(['pending' => 'Menunggu', 'verified' => 'Terverifikasi', 'rejected' => 'Ditolak'])->default('pending')->required(),
             Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(),
         ]);

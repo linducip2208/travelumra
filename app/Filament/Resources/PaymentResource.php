@@ -62,7 +62,12 @@ class PaymentResource extends Resource
                             ->label('Booking')->relationship('booking', 'booking_number')
                             ->searchable()->required()->disabled()->dehydrated(),
                         Forms\Components\TextInput::make('amount')
-                            ->label('Jumlah')->numeric()->prefix('Rp')->required(),
+                            ->label('Jumlah')->numeric()->prefix('Rp')->required()
+                            ->maxValue(function ($get) {
+                                $inv = \App\Models\Invoice::find($get('invoice_id'));
+                                return $inv ? (float) $inv->remaining_amount : null;
+                            })
+                            ->helperText('Maksimal sebesar sisa tagihan invoice.'),
                         Forms\Components\TextInput::make('payment_method')
                             ->label('Metode Pembayaran')->maxLength(30),
                         Forms\Components\Select::make('status')
@@ -75,7 +80,10 @@ class PaymentResource extends Resource
                         Forms\Components\TextInput::make('bank_account')->label('No. Rekening')->maxLength(30),
                         Forms\Components\TextInput::make('bank_holder')->label('Atas Nama')->maxLength(100),
                         Forms\Components\DatePicker::make('payment_date')->label('Tanggal Bayar')->required(),
-                        Forms\Components\FileUpload::make('proof_file')->label('Bukti Pembayaran')->image()->directory('payments')->disk('local')->visibility('private'),
+                        Forms\Components\FileUpload::make('proof_file')->label('Bukti Pembayaran')
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'application/pdf'])
+                            ->maxSize(5120)
+                            ->directory('payments')->disk('local')->visibility('private'),
                         Forms\Components\Textarea::make('rejection_reason')->label('Alasan Penolakan')->columnSpanFull(),
                         Forms\Components\Textarea::make('notes')->label('Catatan')->columnSpanFull(),
                     ])->columns(2),

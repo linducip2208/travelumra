@@ -63,6 +63,8 @@ class PilgrimDocumentResource extends Resource
                             ->required(),
                         FileUpload::make('file_path')
                             ->label('File')
+                            ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
+                            ->maxSize(10240)
                             ->directory('pilgrim-documents')
                             ->disk('local')
                             ->visibility('private')

@@ -1,5 +1,8 @@
-// Travel Umrah — global UI helpers (dibundel via Vite).
-// Dipakai marketing/home (banner slider, testimonial) + package-detail (gateway toggle).
+// Travel Umrah - global UI helpers (dibundel via Vite).
+import Alpine from 'alpinejs';
+
+window.Alpine = Alpine;
+Alpine.start();
 
 function initBannerSlider() {
     const slides = document.querySelectorAll('.banner-slide');

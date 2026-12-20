@@ -286,6 +286,113 @@ class HardeningTest extends TestCase
         ]);
     }
 
+    public function test_api_v1_alias_and_notifications_endpoint(): void
+    {
+        $this->makePackage(['name' => 'Paket API V1']);
+        $this->getJson('/api/v1/packages')->assertStatus(200)->assertJsonPath('success', true);
+
+        $pilgrim = Pilgrim::factory()->create(['is_active' => true]);
+        $token = $pilgrim->createToken('pilgrim-app')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/v1/me/notifications')
+            ->assertStatus(200)
+            ->assertJsonPath('success', true);
+    }
+
+    public function test_portal_profile_update_and_notifications_page(): void
+    {
+        $pilgrim = Pilgrim::factory()->create(['is_active' => true, 'nik' => '1234567890123456']);
+
+        $this->withSession(['portal_pilgrim_id' => $pilgrim->id])
+            ->get('/portal/profil')
+            ->assertStatus(200)
+            ->assertSee('Profil Saya');
+
+        $this->withSession(['portal_pilgrim_id' => $pilgrim->id])
+            ->put('/portal/profil', [
+                'phone' => '081299998888',
+                'email' => 'baru@example.test',
+                'city' => 'Bandung',
+                'nik' => '9999999999999999',
+            ])
+            ->assertRedirect();
+
+        $pilgrim->refresh();
+        $this->assertEquals('081299998888', $pilgrim->phone);
+        $this->assertEquals('baru@example.test', $pilgrim->email);
+        $this->assertEquals('1234567890123456', $pilgrim->nik);
+
+        $this->withSession(['portal_pilgrim_id' => $pilgrim->id])
+            ->get('/portal/notifikasi')
+            ->assertStatus(200);
+    }
+
+    public function test_payment_callback_amount_mismatch_rejected_and_replay_is_idempotent(): void
+    {
+        $privateKey = 'test-private-key';
+        PaymentProvider::create([
+            'name' => 'Tripay Test',
+            'code' => 'tripay-test',
+            'api_format' => 'redirect_tripay',
+            'api_key_encrypted' => encrypt('api-key'),
+            'server_key_encrypted' => encrypt('api-key'),
+            'merchant_id' => 'T123',
+            'extra_config' => ['private_key' => encrypt($privateKey)],
+            'is_active' => true,
+            'is_default' => true,
+            'sort_order' => 1,
+        ]);
+
+        $package = $this->makePackage();
+        $booking = $this->makeBooking($package);
+        $invoice = $this->makeInvoice($booking);
+        $payment = Payment::create([
+            'payment_number' => Payment::generatePaymentNumberSafe(),
+            'invoice_id' => $invoice->id,
+            'booking_id' => $booking->id,
+            'amount' => 10000000,
+            'payment_method' => 'gateway',
+            'payment_date' => now(),
+            'status' => 'pending',
+            'notes' => 'Provider: tripay-test | Ref: ' . $invoice->invoice_number . '-1',
+        ]);
+
+        $payload = [
+            'merchant_ref' => $invoice->invoice_number . '-1',
+            'reference' => 'REF-001',
+            'status' => 'PAID',
+            'amount' => 5000000,
+            'currency' => 'IDR',
+        ];
+        $json = json_encode($payload);
+
+        $send = function (array $payload) use ($invoice, $privateKey) {
+            $json = json_encode($payload);
+            $sig = hash_hmac('sha256', $json, $privateKey);
+            return $this->call('POST', '/payment/' . $invoice->id . '/callback', [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_X_CALLBACK_SIGNATURE' => $sig,
+            ], $json);
+        };
+
+        // Nominal tidak sesuai -> ditolak, tidak boleh melunasi invoice.
+        $send($payload)->assertStatus(400);
+        $this->assertEquals('pending', $payment->fresh()->status);
+        $this->assertEquals('unpaid', $invoice->fresh()->status);
+
+        // Nominal benar -> confirmed.
+        $payload['amount'] = 10000000;
+        $send($payload)->assertStatus(200);
+        $this->assertEquals('confirmed', $payment->fresh()->status);
+        $this->assertEquals('paid', $invoice->fresh()->status);
+
+        // Replay callback -> idempotent (200) dan tidak membuat/mengubah pembayaran ganda.
+        $send($payload)->assertStatus(200);
+        $this->assertEquals(1, Payment::where('invoice_id', $invoice->id)->count());
+        $this->assertEquals('paid', $invoice->fresh()->status);
+    }
+
     public function test_operational_report_pdf_can_be_downloaded_by_allowed_roles(): void
     {
         $this->withoutMiddleware(\App\Http\Middleware\RequirePair::class);

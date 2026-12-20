@@ -106,6 +106,41 @@
             </div>
         </div>
 
+        <!-- Package Profitability -->
+        <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                <h3 class="text-base font-semibold text-gray-950 dark:text-white">Profitabilitas Paket</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 dark:bg-gray-800">
+                        <tr>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400">Paket</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Booking</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Pendapatan</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Biaya Langsung</th>
+                            <th class="px-6 py-3 font-semibold text-gray-600 dark:text-gray-400 text-right">Margin</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @forelse ($this->packageProfitability as $row)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                                <td class="px-6 py-3.5 font-medium text-gray-900 dark:text-white">{{ $row['package_name'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">{{ $row['bookings'] }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">Rp {{ number_format($row['revenue'], 0, ',', '.') }}</td>
+                                <td class="px-6 py-3.5 text-right text-gray-700 dark:text-gray-300">Rp {{ number_format($row['expense'], 0, ',', '.') }}</td>
+                                <td class="px-6 py-3.5 text-right font-semibold {{ $row['margin'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">Rp {{ number_format($row['margin'], 0, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">Belum ada data booking dalam periode ini.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Payment Methods Table -->
         <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
             <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -142,7 +177,7 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    @vite('resources/js/chart.js')
     <script>
         document.addEventListener('livewire:initialized', () => {
             let chartInstance = null;
